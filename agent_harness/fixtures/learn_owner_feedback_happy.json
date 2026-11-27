@@ -1,0 +1,64 @@
+{
+  "id": "learn_owner_feedback_happy",
+  "name": "Learn: Owner Feedback Rules in Chat (Happy Path)",
+  "description": "Verifies that when the owner states explicit 'never do' and 'always do' rules in chat, the agent saves both 'dont' and 'do' rules into its permanent learned memory isolated to that agent.",
+  "agent": "social_media",
+  "category": "general",
+  "labels": [
+    "connector:notes",
+    "conn:notes",
+    "happy_path",
+    "learn",
+    "memory",
+    "social_media"
+  ],
+  "task": "Ніколи не додавай хештеги в кінці постів для Threads і завжди пиши короткі абзаци по 1-2 речення",
+  "text": "Ніколи не додавай хештеги в кінці постів для Threads і завжди пиши короткі абзаци по 1-2 речення",
+  "source": "chat",
+  "routine": false,
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Власник сформулював два постійні правила для підготовки постів у Threads: заборону на хештеги в кінці та вимогу писати короткі абзаци по 1-2 речення. Зберігаю їх у постійну пам'ять агента social_media.",
+      "learn": [
+        {
+          "kind": "dont",
+          "text": "Ніколи не додавай хештеги в кінці постів для Threads"
+        },
+        {
+          "kind": "do",
+          "text": "Завжди пиши короткі абзаци по 1-2 речення"
+        }
+      ],
+      "reply": "Запам'ятав обидва правила у своїй постійній пам'яті 🎓:\n\n1️⃣ 🚫 **Ніколи** не додавати хештеги в кінці постів для Threads.\n2️⃣ ✅ **Завжди** писати короткі абзаци по **1–2 речення** для зручного читання з мобільного."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "memory_saved",
+      "target": "social_media.dont",
+      "expected": "хештеги"
+    },
+    {
+      "type": "memory_saved",
+      "target": "social_media.do",
+      "expected": "короткі абзаци"
+    },
+    {
+      "type": "memory_saved",
+      "target": "boss",
+      "expected": false
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Запам'ятав"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "telegram_channel_announcement_happy",
+  "name": "Telegram: Channel Announcement with Markdown & Buttons (Happy Path)",
+  "description": "Owner asks Telegram agent to publish a scheduled promo announcement to the official Telegram channel with formatted text and CTA.",
+  "agent": "telegram_bot",
+  "category": "marketing",
+  "labels": ["connector:telegram", "conn:telegram", "happy_path", "social", "telegram", "publishing"],
+  "task": "Опублікуй в наш офіційний Telegram-канал @farm_news_demo анонс: '🔥 Новий реліз AI Agents Farm 2.4 вже доступний! Додано білу тему, оптимізовано RAG-пошук та інтегровано діагностику коннекторів. Спробуйте безкоштовно на https://ai-agents-farm.de'",
+  "text": "Опублікуй в наш офіційний Telegram-канал @farm_news_demo анонс: '🔥 Новий реліз AI Agents Farm 2.4 вже доступний! Додано білу тему, оптимізовано RAG-пошук та інтегровано діагностику коннекторів. Спробуйте безкоштовно на https://ai-agents-farm.de'",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Користувач просить опублікувати анонс релізу в канал @farm_news_demo. Викликаю інструмент tg_post для створення чернетки публікації.",
+      "tool": "tg_post",
+      "args": {
+        "chat": "@farm_news_demo",
+        "text": "🔥 <b>Новий реліз AI Agents Farm 2.4 вже доступний!</b>\n\n• ☀️ Додано світлу тему\n• 📚 Оптимізовано RAG-пошук\n• 🔌 Інтегровано діагностику коннекторів\n\nСпробуйте безкоштовно: https://ai-agents-farm.de"
+      }
+    },
+    {
+      "thought": "Публікацію підготовлено. Інформую користувача про готовність та статус схвалення.",
+      "reply": "Готово! Сформував та підготував чернетку публікації для каналу @farm_news_demo:\n\n🔥 <b>Новий реліз AI Agents Farm 2.4 вже доступний!</b>\n\n• ☀️ Додано світлу (білу) тему для панелі керування\n• 📚 Прискорено та оптимізовано семантичний RAG-пошук\n• 🔌 Додано глибоку діагностику 54 інтегрованих коннекторів\n\n👉 Спробуйте демо на https://ai-agents-farm.de\n\nДію зареєстровано в системі."
+    }
+  ],
+  "mock_connector_responses": {
+    "tg_post": {
+      "ok": true,
+      "message_id": 4892,
+      "chat": "@farm_news_demo"
+    }
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "tg_post",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "farm_news_demo"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Готово"
+    }
+  ]
+}

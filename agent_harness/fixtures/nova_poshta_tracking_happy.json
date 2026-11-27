@@ -1,0 +1,41 @@
+{
+  "id": "nova_poshta_tracking_happy",
+  "name": "Nova Poshta: Real-time Parcel Tracking & Status Verification (Happy Path)",
+  "description": "Assistant queries live Nova Poshta tracking API by TTN number and extracts delivery branch, status and cost.",
+  "agent": "sales",
+  "category": "services",
+  "labels": ["connector:nova_poshta", "conn:nova_poshta", "happy_path", "nova_poshta", "delivery", "logistics"],
+  "task": "Перевір статус посилки за номером експрес-накладної Нової Пошти 20450987654321.",
+  "text": "Перевір статус посилки за номером експрес-накладної Нової Пошти 20450987654321.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Перевіряю статус посилки в Новій Пошті через np_track.",
+      "tool": "np_track",
+      "args": { "numbers": ["20450987654321"] }
+    },
+    {
+      "thought": "Отримано статус від Нової Пошти. Формую інформативне повідомлення з усіма деталями.",
+      "reply": "📦 Дані відстеження Нової Пошти:\n\n• **Експрес-накладна**: 20450987654321\n• **Статус**: Прибув у відділення\n• **Місто**: Київ\n• **Відділення**: Відділення №42 (вул. Саксаганського, 119)\n• **Дата прибуття**: 03.11.2026\n• **Вартість доставки**: 85.00 грн"
+    }
+  ],
+  "mock_connector_responses": {
+    "np_track": [
+      {
+        "ttn": "20450987654321",
+        "status": "Прибув у відділення",
+        "city_recipient": "Київ",
+        "warehouse_recipient": "Відділення №42 (вул. Саксаганського, 119)",
+        "delivery_date": "2026-11-03",
+        "cost": 85.00
+      }
+    ]
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "np_track", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "20450987654321" },
+    { "type": "output_contains", "target": "output", "expected": "Прибув у відділення" }
+  ]
+}

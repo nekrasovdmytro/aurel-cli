@@ -1,0 +1,37 @@
+{
+  "id": "linkedin_b2b_post_happy",
+  "name": "LinkedIn: B2B Thought Leadership Post (Happy Path)",
+  "description": "Assistant crafts and publishes professional B2B perspective on LinkedIn company profile.",
+  "agent": "creator",
+  "category": "marketing",
+  "labels": ["connector:linkedin", "conn:linkedin", "happy_path", "linkedin", "b2b", "smm"],
+  "task": "Опублікуй у LinkedIn професійний пост про те, як автономні агенти звільняють команди від нічних чергувань.",
+  "text": "Опублікуй у LinkedIn професійний пост про те, як автономні агенти звільняють команди від нічних чергувань.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Публікую експертний B2B пост у LinkedIn через li_post.",
+      "tool": "li_post",
+      "args": {
+        "text": "Чому B2B бізнес втрачає клієнтів у неробочий час?\n\nВідповідь очевидна: очікування відповіді до ранку знижує конверсію на 40%. Автономні AI-агенти перевіряють календар, інтегруються з CRM і відповідають клієнтам за лічені секунди — цілодобово."
+      }
+    },
+    {
+      "thought": "Пост успішно розміщено в мережі LinkedIn.",
+      "reply": "💼 Пост успішно опубліковано у вашому LinkedIn:\n\n• **Тема**: Автономна підтримка B2B у неробочий час\n• **Посилання**: https://linkedin.com/feed/update/urn:li:share:890123"
+    }
+  ],
+  "mock_connector_responses": {
+    "li_post": {
+      "ok": true,
+      "urn": "urn:li:share:890123",
+      "link": "https://linkedin.com/feed/update/urn:li:share:890123"
+    }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "li_post", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "LinkedIn" }
+  ]
+}

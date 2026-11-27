@@ -1,0 +1,47 @@
+{
+  "id": "api_chat_multi_turn",
+  "name": "Farm API: Multi-Turn Conversation Continuity",
+  "description": "Tests Farm API chat endpoint (/v1/chat) multi-turn conversational session context preservation with an agent.",
+  "agent": "beaver",
+  "category": "api",
+  "labels": [
+    "api",
+    "chat",
+    "multi-turn",
+    "context"
+  ],
+  "task": "Multi-turn API conversational session with beaver agent",
+  "text": "Привіт! Ми створюємо інтеграцію через Farm REST API.",
+  "turns": [
+    "Привіт! Ми створюємо інтеграцію через Farm REST API.",
+    "Які інструменти ти маєш для роботи з задачами?"
+  ],
+  "images": [],
+  "source": "api",
+  "routine": false,
+  "connector_mode": "happy",
+  "error_tools": [],
+  "mock_ai_responses": [
+    {
+      "thought": "Перший запит у сесії чату. Вітаюся з розробником.",
+      "reply": "Вітаю! Радий допомогти з інтеграцією через Farm REST API. Чим можу бути корисним?"
+    },
+    {
+      "thought": "Другий запит у сесії. Пояснюю доступні інструменти для роботи з задачами та автоматизаціями.",
+      "reply": "Я можу виконувати задачі через фонові запуски, надсилати вебхуки через webhook_send, делегувати підзадачі команді агентів та керувати розкладами."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "webhook_send"
+    }
+  ]
+}

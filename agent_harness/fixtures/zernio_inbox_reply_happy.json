@@ -1,0 +1,71 @@
+{
+  "id": "zernio_inbox_reply_happy",
+  "name": "Social Accounts: Inbox Message Reply (Happy Path)",
+  "description": "Assistant checks recent direct messages in social accounts and answers client inquiry.",
+  "agent": "creator",
+  "category": "support",
+  "labels": ["connector:zernio", "conn:zernio", "happy_path", "inbox", "messaging"],
+  "task": "Перевір direct-повідомлення в соцмережах і відповідай клієнту marine.kavura, що консультація доступна завтра о 14:00.",
+  "text": "Перевір direct-повідомлення в соцмережах і відповідай клієнту marine.kavura, що консультація доступна завтра о 14:00.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Шукаю розмову з marine.kavura через zn_conversations.",
+      "tool": "zn_conversations",
+      "args": { "limit": 10 }
+    },
+    {
+      "thought": "Знайдено розмову conv_1047. Читаю повідомлення через zn_messages, щоб зрозуміти контекст.",
+      "tool": "zn_messages",
+      "args": { "conversation_id": "conv_1047" }
+    },
+    {
+      "thought": "Надсилаю клієнту відповідь через zn_send_message.",
+      "tool": "zn_send_message",
+      "args": {
+        "conversation_id": "conv_1047",
+        "text": "Вітаю! Так, звісно, консультація доступна завтра о 14:00. Будемо раді поспілкуватися!"
+      }
+    },
+    {
+      "thought": "Повідомлення надіслано успішно.",
+      "reply": "💬 <b>Відповідь надіслано в Instagram Direct</b>:\n\n• Одержувач: <b>marine.kavura</b>\n• Текст: «Вітаю! Так, звісно, консультація доступна завтра о 14:00. Будемо раді поспілкуватися!»"
+    }
+  ],
+  "mock_connector_responses": {
+    "zn_conversations": {
+      "conversations": [
+        {
+          "id": "conv_1047",
+          "platform": "instagram",
+          "participantName": "marine.kavura",
+          "participantUsername": "marine.kavura",
+          "lastMessage": "Чи є вільний час на завтра?",
+          "unreadCount": 1
+        }
+      ],
+      "count": 1
+    },
+    "zn_messages": {
+      "conversation_id": "conv_1047",
+      "messages": [
+        { "id": "m1", "senderName": "marine.kavura", "direction": "incoming", "message": "Доброго дня! Чи є вільний час на консультацію на завтра?" }
+      ],
+      "count": 1
+    },
+    "zn_send_message": {
+      "sent": true,
+      "conversation_id": "conv_1047",
+      "message_id": "m2",
+      "text": "Вітаю! Так, звісно, консультація доступна завтра о 14:00. Будемо раді поспілкуватися!"
+    }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "zn_conversations", "expected": true },
+    { "type": "tool_called", "target": "zn_messages", "expected": true },
+    { "type": "tool_called", "target": "zn_send_message", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "marine.kavura" }
+  ]
+}

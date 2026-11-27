@@ -1,0 +1,93 @@
+{
+  "id": "brain_ticket_lifecycle",
+  "name": "Brain: editor files a ticket, writer works it to done with a result",
+  "description": "Delivery price changed. The editor creates a high-priority ticket for the writer; the writer's next job shows it, it moves the ticket to doing, then done with a result.",
+  "agent": "editor",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "ticket",
+    "board",
+    "multi_agent"
+  ],
+  "text": "Ціна доставки по Берліну тепер 6 €, нехай письменник оновить FAQ",
+  "source": "chat",
+  "setup": {
+    "agents": [
+      {
+        "name": "editor",
+        "title": "Editor",
+        "prompt": "You manage content.",
+        "emoji": "🧐"
+      },
+      {
+        "name": "writer",
+        "title": "Writer",
+        "prompt": "You write texts.",
+        "emoji": "✍️"
+      }
+    ]
+  },
+  "sequence": [
+    {
+      "agent": "writer",
+      "text": "Зроби свої задачі",
+      "routine": true
+    }
+  ],
+  "mock_ai_responses": [
+    {
+      "tool": "board_ticket",
+      "args": {
+        "title": "Update FAQ delivery prices",
+        "to": "writer",
+        "priority": "high",
+        "task": "Delivery in Berlin is now 6 € (was 5 €). Update the FAQ text."
+      }
+    },
+    {
+      "reply": "🎫 Задачу для письменника створено."
+    },
+    {
+      "tool": "board_update",
+      "args": {
+        "id": 1,
+        "status": "doing"
+      }
+    },
+    {
+      "tool": "board_update",
+      "args": {
+        "id": 1,
+        "status": "done",
+        "result": "FAQ updated: delivery in Berlin 6 €."
+      }
+    },
+    {
+      "reply": "✅ FAQ оновлено."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "board_item",
+      "target": "",
+      "expected": {
+        "kind": "ticket",
+        "from": "editor",
+        "to": "writer",
+        "status": "done",
+        "contains": "6 €"
+      }
+    },
+    {
+      "type": "prompt_contains",
+      "target": "writer",
+      "expected": "Update FAQ delivery prices"
+    }
+  ]
+}

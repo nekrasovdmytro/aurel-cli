@@ -1,0 +1,59 @@
+{
+  "id": "google_calendar_booking_happy",
+  "name": "Google Calendar: Schedule Client Consultation (Happy Path)",
+  "description": "Assistant checks schedule and creates a Google Calendar event for a customer strategy session.",
+  "agent": "inbox",
+  "category": "support",
+  "labels": ["connector:google", "conn:google", "happy_path", "calendar", "google", "scheduling"],
+  "task": "Заплануй стратегічну сесію з клієнтом 'Максим Коваль' (m.koval@example.com) на завтра о 15:00 тривалістю 45 хвилин.",
+  "text": "Заплануй стратегічну сесію з клієнтом 'Максим Коваль' (m.koval@example.com) на завтра о 15:00 тривалістю 45 хвилин.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Створюю подію в Google Calendar на завтра о 15:00 для клієнта Максим Коваль.",
+      "tool": "calendar_create",
+      "args": {
+        "title": "Стратегічна сесія: Максим Коваль",
+        "start": "2026-11-04T15:00:00+01:00",
+        "end": "2026-11-04T15:45:00+01:00",
+        "attendees": ["m.koval@example.com"]
+      }
+    },
+    {
+      "thought": "Подію успішно створено. Сповіщаю користувача з календарним посиланням.",
+      "reply": "📅 Зустріч успішно заплановано в Google Calendar!\n\n• **Подія**: Стратегічна сесія: Максим Коваль\n• **Час**: Завтра о 15:00 – 15:45 (Берлін)\n• **Учасник**: m.koval@example.com\n• **Календарне посилання**: https://calendar.google.com/calendar/event?eid=mock_gcal_991823\n\nЗапрошення надіслано учаснику на пошту."
+    }
+  ],
+  "mock_connector_responses": {
+    "calendar_create": {
+      "id": "gcal_evt_991823",
+      "summary": "Стратегічна сесія: Максим Коваль",
+      "start": "2026-11-04T15:00:00+01:00",
+      "end": "2026-11-04T15:45:00+01:00",
+      "htmlLink": "https://calendar.google.com/calendar/event?eid=mock_gcal_991823"
+    }
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "calendar_create",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Google Calendar"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "15:00"
+    }
+  ]
+}

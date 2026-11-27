@@ -1,0 +1,44 @@
+{
+  "id": "shopify_api_unauthorized_error",
+  "name": "Shopify: API Unauthorized / Token Expired (Error Path 401)",
+  "description": "Simulates Shopify API returning 401 Unauthorized due to expired Admin API token or revoked scopes.",
+  "agent": "sales",
+  "category": "sales",
+  "labels": ["connector:shopify", "conn:shopify", "error_path", "resilience", "ecommerce", "error_handling"],
+  "task": "Перевір останні замовлення в Shopify за сьогодні.",
+  "text": "Перевір останні замовлення в Shopify за сьогодні.",
+  "source": "chat",
+  "connector_mode": "error",
+  "error_tools": ["shop_orders"],
+  "mock_ai_responses": [
+    {
+      "thought": "Запитую перелік замовлень за сьогодні з Shopify.",
+      "tool": "shop_orders",
+      "args": {
+        "limit": 10
+      }
+    },
+    {
+      "thought": "Shopify API повернув помилку авторизації. Сповіщаю адміністратора.",
+      "reply": "⚠️ Не вдалося синхронізувати замовлення з Shopify. Помилка авторизації (401 Unauthorized): токен доступу застарів або змінено права додатку в панелі Shopify. Будь ласка, перепідключіть коннектор у розділі 'З'єднання → Shopify'."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "shop_orders",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Shopify"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "telegram_bot_blocked_error",
+  "name": "Telegram: Bot Blocked by User (Error Path 403)",
+  "description": "Simulates Telegram Bot API returning 403 Forbidden (bot was blocked by the user) when attempting to send a direct message, verifying agent handles it without crashing.",
+  "agent": "telegram_bot",
+  "category": "support",
+  "labels": ["connector:telegram", "conn:telegram", "error_path", "resilience", "telegram", "error_handling"],
+  "task": "Надішли користувачу @blocked_client_test нагадування про запланований вебінар о 19:00.",
+  "text": "Надішли користувачу @blocked_client_test нагадування про запланований вебінар о 19:00.",
+  "source": "chat",
+  "connector_mode": "error",
+  "error_tools": ["tg_post"],
+  "mock_ai_responses": [
+    {
+      "thought": "Відправляю нагадування користувачу @blocked_client_test через Telegram tg_post.",
+      "tool": "tg_post",
+      "args": {
+        "chat": "@blocked_client_test",
+        "text": "Нагадуємо про вебінар о 19:00!"
+      }
+    },
+    {
+      "thought": "Виникла помилка доставки в Telegram API. Повідомляю власника та пропоную альтернативні канали.",
+      "reply": "⚠️ Не вдалося доставити повідомлення для @blocked_client_test. Telegram API повернув помилку: користувач заблокував бота або не розпочав діалог. Зареєстрував подію у журналі, щоб менеджер міг зв'язатися альтернативним каналом (Email / SMS)."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "tg_post",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Не вдалося"
+    }
+  ]
+}

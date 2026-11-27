@@ -1,0 +1,43 @@
+{
+  "id": "instagram_post_and_comments_happy",
+  "name": "Instagram: Comment Public Reply (Happy Path)",
+  "description": "Assistant checks recent comments on Instagram photo post and sends polite public reply to customer price question.",
+  "agent": "creator",
+  "category": "marketing",
+  "labels": ["connector:instagram", "conn:instagram", "happy_path", "instagram", "smm"],
+  "task": "Перевір коментарі до останнього посту в Instagram та дай публічну відповідь на запитання користувача client_kyiv про ціну.",
+  "text": "Перевір коментарі до останнього посту в Instagram та дай публічну відповідь на запитання користувача client_kyiv про ціну.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Перевіряю коментарі до посту через ig_comments.",
+      "tool": "ig_comments",
+      "args": { "media_id": "ig_media_1" }
+    },
+    {
+      "thought": "Користувач запитує про ціну. Відповідаю публічно через ig_reply_comment.",
+      "tool": "ig_reply_comment",
+      "args": {
+        "comment_id": "ig_c_1",
+        "text": "@client_kyiv Доброго дня! Базовий тариф становить від €49/міс. Надіслали вам деталі в Direct! 🙌"
+      }
+    },
+    {
+      "thought": "Коментар успішно опубліковано.",
+      "reply": "📸 Відповідь на коментар в Instagram успішно опубліковано для користувача @client_kyiv:\n\n• Текст: '@client_kyiv Доброго дня! Базовий тариф становить від €49/міс. Надіслали вам деталі в Direct! 🙌'"
+    }
+  ],
+  "mock_connector_responses": {
+    "ig_comments": [
+      { "id": "ig_c_1", "text": "Скільки коштує такий бот?", "from": { "username": "client_kyiv" } }
+    ],
+    "ig_reply_comment": { "ok": true, "id": "ig_c_reply_1" }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "ig_comments", "expected": true },
+    { "type": "tool_called", "target": "ig_reply_comment", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "@client_kyiv" }
+  ]
+}

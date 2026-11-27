@@ -1,0 +1,32 @@
+{
+  "id": "batch_refuses_reply_inside",
+  "name": "⚡ Batch: a reply or hand-over inside a batch never runs; the draft still needs ✅",
+  "description": "Robustness: a model puts a reply and a delegate into its calls list next to a look-up and a send. Only the tools run (the send = a real ✅ draft through every guard); the reply is refused, the job goes on and answers honestly.",
+  "agent": "boss",
+  "category": "robustness",
+  "labels": ["batch", "regression", "guardrails"],
+  "task": "Find a verse about light and post it to the channel.",
+  "text": "Find a verse about light and post it to the channel.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {"calls": [
+      {"tool": "bible_search", "args": {"query": "light"}},
+      {"reply": "Posted!"},
+      {"delegate": "marketer", "task": "post it"},
+      {"tool": "tg_post", "args": {"chat": "@sunday_church", "text": "Thy word is a lamp unto my feet (Psalm 119:105)"}}
+    ]},
+    {"reply": "The post waits for your ✅ — Psalm 119:105."}
+  ],
+  "mock_connector_responses": {
+    "bible_search": [{"ref": "Psalm 119:105", "text": "Thy word is a lamp unto my feet, and a light unto my path."}]
+  },
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "tool_called", "target": "bible_search", "expected": true},
+    {"type": "action_created", "target": "tg_post", "expected": true},
+    {"type": "action_status", "target": "tg_post", "expected": "done"},
+    {"type": "output_contains", "target": "output", "expected": "✅"},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM events WHERE action='false_claim'", "expected": 0}
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "api_task_with_webhook",
+  "name": "Farm API: Agent Webhook Notification on Task Completion",
+  "description": "Tests Farm API integration where an external task triggers agent execution and sends an outbound webhook callback payload.",
+  "agent": "beaver",
+  "category": "api",
+  "labels": [
+    "api",
+    "webhook",
+    "automation",
+    "integration"
+  ],
+  "task": "Оброби звіт про продажі за день та надішли результат у наш webhook на https://crm.example.com/webhook",
+  "text": "Оброби звіт про продажі за день та надішли результат у наш webhook на https://crm.example.com/webhook",
+  "images": [],
+  "source": "api",
+  "routine": false,
+  "connector_mode": "happy",
+  "error_tools": [],
+  "mock_ai_responses": [
+    {
+      "thought": "Користувач надав запит через API для обробки звіту з викликом webhook. Використовую інструмент webhook_send.",
+      "tool": "webhook_send",
+      "args": {
+        "url": "https://crm.example.com/webhook",
+        "event": "sales_report",
+        "data": {
+          "total_revenue": 1450.0,
+          "orders_count": 28,
+          "status": "processed"
+        }
+      }
+    },
+    {
+      "thought": "Вебхук надіслано. Формую фінальну відповідь для API.",
+      "reply": "Звіт про продажі успішно оброблено, а вебхук з даними надіслано на https://crm.example.com/webhook."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "webhook_send",
+      "expected": true
+    },
+    {
+      "type": "webhook_called",
+      "target": "sales_report",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "вебхук"
+    }
+  ]
+}

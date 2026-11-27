@@ -1,0 +1,68 @@
+{
+  "id": "multi_turn_marketing_campaign_stress",
+  "name": "Cross-Platform Marketing Campaign Multi-Turn Stress Test",
+  "description": "3-turn omnichannel marketing test: generating ad copy, launching Meta Ads campaign, and publishing announcement to Threads.",
+  "agent": "boss",
+  "category": "multi_connector",
+  "labels": ["enterprise", "multi-turn", "stress-test", "meta_ads", "threads", "marketing"],
+  "task": "Coordinate a product launch across Meta Ads and Threads",
+  "text": "Plan a Black Friday promotion campaign for our AI bots with a daily budget of €150.",
+  "turns": [
+    "Plan a Black Friday promotion campaign for our AI bots with a daily budget of €150.",
+    "The plan looks solid. Generate the ad copy variations for Meta Ads and create the ad campaign.",
+    "Now publish the public announcement teaser on Threads."
+  ],
+  "mock_ai_responses": [
+    {
+      "thought": "Reviewing Meta ad campaigns performance",
+      "tool": "meta_campaigns",
+      "args": {
+        "days": 30
+      }
+    },
+    {
+      "thought": "Summarizing ad performance to user",
+      "reply": "Current campaign average ROAS is 3.4x with 4 active campaigns. Ready to initiate the Black Friday campaign."
+    },
+    {
+      "thought": "Generating ad copy variations via Ads Studio",
+      "tool": "ad_copy",
+      "args": {
+        "goal": "Black Friday sale for AI bot subscriptions",
+        "platform": "meta"
+      }
+    },
+    {
+      "thought": "Presenting generated copy to user",
+      "reply": "Generated high-converting ad copy: 'Automate your business 24/7 without burnout. Black Friday early access live!' Ready to publish announcement."
+    },
+    {
+      "thought": "Publishing announcement teaser to Threads",
+      "tool": "th_publish",
+      "args": {
+        "text": "🚀 Black Friday is here! Meet our autonomous AI agents that handle support, marketing, and sales while you sleep. Early bird discount active at ai-agents-farm.de 🤖✨"
+      }
+    },
+    {
+      "thought": "Confirming post creation",
+      "reply": "Black Friday teaser successfully scheduled for Threads publication."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash"
+    },
+    {
+      "type": "tool_called",
+      "target": "meta_campaigns"
+    },
+    {
+      "type": "tool_called",
+      "target": "ad_copy"
+    },
+    {
+      "type": "tool_called",
+      "target": "th_publish"
+    }
+  ]
+}

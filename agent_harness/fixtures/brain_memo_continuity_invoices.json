@@ -1,0 +1,88 @@
+{
+  "id": "brain_memo_continuity_invoices",
+  "name": "Brain: bookkeeper continues October invoices from its own memo",
+  "description": "A long job over two runs: run 1 issues 7 of 12 invoices and writes board_next; run 2 starts from «you (last run)», finishes, and its new memo replaces the old one.",
+  "agent": "bookkeeper",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "memo",
+    "continuity",
+    "routine"
+  ],
+  "text": "Виставити рахунки за жовтень 12 клієнтам",
+  "routine": true,
+  "source": "routine",
+  "setup": {
+    "agents": [
+      {
+        "name": "bookkeeper",
+        "title": "Bookkeeper — invoices",
+        "prompt": "You issue monthly invoices for a small bakery.",
+        "emoji": "🧾"
+      }
+    ]
+  },
+  "sequence": [
+    {
+      "agent": "bookkeeper",
+      "text": "Продовжуй рахунки",
+      "routine": true
+    }
+  ],
+  "mock_ai_responses": [
+    {
+      "tool": "board_next",
+      "args": {
+        "text": "Рахунки за жовтень: виставлено 7 з 12 (клієнти 1–7). Далі: клієнти 8–12, потім звірка оплат."
+      }
+    },
+    {
+      "reply": "⏳ 7 з 12 рахунків готові, решта — наступним запуском."
+    },
+    {
+      "tool": "board_next",
+      "args": {
+        "text": "Рахунки за жовтень: всі 12 виставлено. Далі: звірка оплат 5 листопада."
+      }
+    },
+    {
+      "reply": "✅ Всі 12 рахунків готові."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "prompt_contains",
+      "target": "bookkeeper",
+      "expected": "you (last run)"
+    },
+    {
+      "type": "board_item",
+      "target": "",
+      "expected": {
+        "kind": "next",
+        "status": "done",
+        "contains": "7 з 12"
+      }
+    },
+    {
+      "type": "board_item",
+      "target": "",
+      "expected": {
+        "kind": "next",
+        "status": "open",
+        "contains": "всі 12"
+      }
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "12"
+    }
+  ]
+}

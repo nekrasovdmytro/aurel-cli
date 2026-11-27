@@ -1,0 +1,46 @@
+{
+  "id": "email_smtp_auth_error",
+  "name": "Email: SMTP Authentication Failure 535 (Error Path)",
+  "description": "Simulates SMTP server returning 535 Authentication credentials invalid when attempting to send outgoing email.",
+  "agent": "boss",
+  "category": "sales",
+  "labels": ["connector:email", "conn:email", "error_path", "resilience", "email", "error_handling"],
+  "task": "Надішли лист-нагадування партнеру info@partner.example про підписання договору.",
+  "text": "Надішли лист-нагадування партнеру info@partner.example про підписання договору.",
+  "source": "chat",
+  "connector_mode": "error",
+  "error_tools": ["email_send"],
+  "mock_ai_responses": [
+    {
+      "thought": "Надсилаю нагадування через email_send на адресу info@partner.example.",
+      "tool": "email_send",
+      "args": {
+        "to": "info@partner.example",
+        "subject": "Нагадування про підписання договору",
+        "text": "Доброго дня! Будь ласка, надішліть підписану копію."
+      }
+    },
+    {
+      "thought": "Виникла помилка авторизації поштового сервера SMTP 535. Повідомляю користувача.",
+      "reply": "⚠️ Не вдалося надіслати лист через поштовий сервер (SMTP Error 535: Authentication failed). Можливо, пароль додатку або API-ключ пошти було змінено. Будь ласка, перевірте налаштування в розділі 'Пошта → Налаштування акаунта'."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "email_send",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "поштовий сервер"
+    }
+  ]
+}

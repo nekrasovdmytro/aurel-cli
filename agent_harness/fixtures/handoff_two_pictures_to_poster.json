@@ -1,0 +1,101 @@
+{
+  "id": "handoff_two_pictures_to_poster",
+  "name": "Hand-over: boss makes 2 pictures → the poster gets BOTH (regression: only one was posted)",
+  "description": "The boss renders two slides in the Image Studio, then delegates «post both» to the Telegram poster. The poster must see both files in its job and publish them as one album.",
+  "agent": "boss",
+  "category": "regression",
+  "labels": [
+    "multi_agent",
+    "delegation",
+    "media",
+    "regression"
+  ],
+  "text": "Зроби дві картинки з віршем і передай постеру — хай опублікує обидві в канал",
+  "source": "chat",
+  "setup": {
+    "agents": [
+      {
+        "name": "poster",
+        "title": "Poster — publishes to Telegram",
+        "prompt": "You publish posts to the church Telegram channel.",
+        "emoji": "📣",
+        "connectors": [
+          "tgpost"
+        ]
+      }
+    ]
+  },
+  "mock_connector_responses": {
+    "studio_render": {
+      "slides": 2,
+      "_out_files": [
+        "/tmp/harness-studio/set1/01.jpg",
+        "/tmp/harness-studio/set1/02.jpg"
+      ]
+    },
+    "tg_publish": {
+      "posted": 2,
+      "where": "Church"
+    }
+  },
+  "mock_ai_responses": [
+    {
+      "tool": "studio_render",
+      "args": {
+        "slides": [
+          {
+            "title": "Псалом 23:1"
+          },
+          {
+            "title": "Псалом 23:2"
+          }
+        ]
+      }
+    },
+    {
+      "delegate": "poster",
+      "task": "Опублікуй обидві картинки в канал Church з підписом «Псалом 23»"
+    },
+    {
+      "tool": "tg_publish",
+      "args": {
+        "place": "Church",
+        "text": "Псалом 23",
+        "image": "attached"
+      }
+    },
+    {
+      "reply": "Чернетка з двома картинками чекає на ✅."
+    },
+    {
+      "reply": "Постер підготував публікацію з обома картинками — чекає на ✅."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "studio_render",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "tg_publish",
+      "expected": true
+    },
+    {
+      "type": "prompt_contains",
+      "target": "poster",
+      "expected": "01.jpg"
+    },
+    {
+      "type": "prompt_contains",
+      "target": "poster",
+      "expected": "02.jpg"
+    }
+  ]
+}

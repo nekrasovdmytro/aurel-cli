@@ -1,0 +1,122 @@
+{
+  "id": "brain_plan_rounds_easter_campaign",
+  "name": "Brain: Easter campaign plan runs in 3 rounds, each round sees the last",
+  "description": "Plan: trend scout finds topics (round 1) → copywriter writes on the best one (round 2) → editor approves (round 3). Results pass forward on the tickets.",
+  "agent": "trend_scout",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "plan",
+    "multi_agent",
+    "rounds"
+  ],
+  "setup": {
+    "agents": [
+      {
+        "name": "trend_scout",
+        "title": "Trend scout",
+        "prompt": "You find content topics.",
+        "emoji": "🔎"
+      },
+      {
+        "name": "copywriter",
+        "title": "Copywriter",
+        "prompt": "You write posts.",
+        "emoji": "✍️"
+      },
+      {
+        "name": "editor",
+        "title": "Editor",
+        "prompt": "You check posts.",
+        "emoji": "🧐"
+      }
+    ],
+    "plans": [
+      {
+        "title": "Easter campaign",
+        "goal": "Three strong Easter posts for the bakery",
+        "steps": [
+          {
+            "to": "trend_scout",
+            "title": "Find topics",
+            "task": "Find 3 Easter topics our customers love",
+            "round": 1
+          },
+          {
+            "to": "copywriter",
+            "title": "Write",
+            "task": "Write a post on the best topic",
+            "round": 2
+          },
+          {
+            "to": "editor",
+            "title": "Approve",
+            "task": "Check the post and approve or fix it",
+            "round": 3
+          }
+        ]
+      }
+    ]
+  },
+  "sequence": [
+    {
+      "plan_round": "Easter campaign"
+    },
+    {
+      "plan_round": "Easter campaign"
+    },
+    {
+      "plan_round": "Easter campaign"
+    }
+  ],
+  "mock_ai_responses": [
+    {
+      "reply": "Topics: 1) Easter bread traditions 2) pysanky workshop 3) gift boxes. Best: pysanky workshop."
+    },
+    {
+      "reply": "Post: «Pysanky workshop this Saturday at 11:00 — paint your own egg, tea included.»"
+    },
+    {
+      "reply": "Approved ✅ — the post is clear and friendly."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "plan_status",
+      "target": "Easter campaign",
+      "expected": {
+        "status": "done",
+        "done": 3
+      }
+    },
+    {
+      "type": "prompt_contains",
+      "target": "copywriter",
+      "expected": "RESULTS OF EARLIER ROUNDS"
+    },
+    {
+      "type": "prompt_contains",
+      "target": "copywriter",
+      "expected": "pysanky"
+    },
+    {
+      "type": "prompt_contains",
+      "target": "editor",
+      "expected": "Pysanky workshop this Saturday"
+    },
+    {
+      "type": "board_item",
+      "target": "",
+      "expected": {
+        "kind": "ticket",
+        "status": "done",
+        "count": 3
+      }
+    }
+  ]
+}

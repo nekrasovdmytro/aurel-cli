@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "business": {"name": "Anna's Bakery", "about": "Sourdough bread and cakes to order in Berlin-Mitte", "hours": "Tue–Sat 8:00–18:00"},
+  "agents": [
+    {"name": "support", "title": "Customer support", "emoji": "💬",
+     "instructions": "Answer customers from the business profile only. For orders collect name, date and item, then hand the chat to the owner. Never promise discounts.",
+     "connectors": ["telegram"]}
+  ],
+  "routines": [
+    {"agent": "boss", "schedule": "weekdays 08:30", "task": "Short morning report: new orders, open questions, today's appointments.", "title": "Morning report"}
+  ]
+}

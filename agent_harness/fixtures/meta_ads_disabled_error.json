@@ -1,0 +1,42 @@
+{
+  "id": "meta_ads_disabled_error",
+  "name": "Meta Ads: Account Disabled / Billing Issue (Error Path)",
+  "description": "Simulates Meta Graph API returning Error 190 / 2635 (Ad account disabled due to policy or payment failure).",
+  "agent": "marketing_agent",
+  "category": "marketing",
+  "labels": ["connector:meta_ads", "conn:meta_ads", "error_path", "resilience", "ads", "error_handling"],
+  "task": "Отримай поточний баланс та стан рекламного кабінету Meta Ads.",
+  "text": "Отримай поточний баланс та стан рекламного кабінету Meta Ads.",
+  "source": "chat",
+  "connector_mode": "error",
+  "error_tools": ["meta_account"],
+  "mock_ai_responses": [
+    {
+      "thought": "Запитую інформацію про рекламний акаунт через meta_account.",
+      "tool": "meta_account",
+      "args": {}
+    },
+    {
+      "thought": "Граф API повернув помилку блокування кабінету. Негайно попереджаю власника.",
+      "reply": "🚨 Увага! Доступ до рекламного кабінету Meta Ads обмежено. Граф API відповів: Ad account is disabled or billing threshold exceeded. Рекламні кампанії призупинені платформою Meta. Рекомендую власнику зайти в Meta Business Suite та перевірити статус платіжного методу."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "meta_account",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Meta"
+    }
+  ]
+}

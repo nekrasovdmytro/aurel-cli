@@ -1,0 +1,52 @@
+{
+  "id": "threads_network_error",
+  "name": "Threads Connector Network Failure Handling",
+  "description": "Simulates API downtime (503 / timeout) on th_publish to verify graceful error reporting and failure handling.",
+  "agent": "marketer",
+  "category": "threads",
+  "labels": [
+    "503-resilience",
+    "error-handling",
+    "marketer",
+    "regression-guard"
+  ],
+  "task": "Опублікуй короткий пост у Threads",
+  "text": "Опублікуй короткий пост у Threads",
+  "images": [],
+  "source": "chat",
+  "routine": false,
+  "connector_mode": "error",
+  "error_tools": [
+    "th_publish"
+  ],
+  "mock_ai_responses": [
+    {
+      "thought": "Публікую короткий пост у Threads.",
+      "tool": "th_publish",
+      "args": {
+        "text": "Коротке тестове повідомлення для перевірки збою мережі."
+      }
+    },
+    {
+      "thought": "Пост підготовлено.",
+      "reply": "Пост підготовлено."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "th_publish",
+      "expected": true
+    }
+  ],
+  "metadata": {
+    "category": "threads",
+    "mode": "error_simulation"
+  }
+}

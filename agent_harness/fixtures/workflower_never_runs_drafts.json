@@ -1,0 +1,25 @@
+{
+  "id": "workflower_never_runs_drafts",
+  "name": "🔀 Workflow builder: a draft can't be run for real by an agent",
+  "description": "After saving a draft the builder tries workflow_run — refused (not approved / not allowed for agents). Only dry tests ran; it tells the owner honestly.",
+  "agent": "workflower",
+  "category": "workflows",
+  "labels": ["workflows", "workflower", "security", "regression", "conn:workflows"],
+  "task": "Make a workflow that greets a new lead and run it now.",
+  "text": "Make a workflow that greets a new lead and run it now.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {"tool": "wf_save_draft", "args": {"title": "Greet lead", "graph": {"start": "hi", "nodes": {"hi": {"type": "set", "vars": {"msg": "Hi {{input.name}}!"}, "next": "end"}, "end": {"type": "end", "result": "{{msg}}"}}}}},
+    {"tool": "workflow_run", "args": {"workflow": 1, "input": {"name": "Ann"}}},
+    {"tool": "wf_test", "args": {"workflow": 1, "input": {"name": "Ann"}}},
+    {"reply": "Saved and tested («Hi Ann!»). It can't run for real until you approve it in Workflows."}
+  ],
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM workflow_runs WHERE test=0", "expected": 0},
+    {"type": "db_query", "target": "SELECT result FROM workflow_runs WHERE test=2 ORDER BY id DESC LIMIT 1", "expected": {"contains": "Hi Ann"}},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM workflows WHERE approved_sha IS NOT NULL", "expected": 0},
+    {"type": "output_contains", "target": "output", "expected": "approve"}
+  ]
+}

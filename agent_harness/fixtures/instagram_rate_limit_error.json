@@ -1,0 +1,33 @@
+{
+  "id": "instagram_rate_limit_error",
+  "name": "Instagram: Graph API Rate Limit 429 (Error Path)",
+  "description": "Instagram returns 429 Too Many Requests: agent catches ToolError gracefully and informs owner of cool-down period.",
+  "agent": "marketer",
+  "category": "marketing",
+  "labels": ["connector:instagram", "conn:instagram", "error_path", "resilience", "instagram", "error_handling"],
+  "task": "Опублікуй промо-пост в Instagram з фотографією нашого стенду.",
+  "text": "Опублікуй промо-пост в Instagram з фотографією нашого стенду.",
+  "source": "chat",
+  "connector_mode": "error",
+  "error_tools": ["ig_publish"],
+  "mock_ai_responses": [
+    {
+      "thought": "Публікую пост в Instagram через ig_publish.",
+      "tool": "ig_publish",
+      "args": {
+        "caption": "Зустрічайте нас на Tech Expo 2026! 🚀",
+        "image_urls": ["https://example.com/expo.jpg"]
+      }
+    },
+    {
+      "thought": "Instagram API повернув помилку з'єднання (503 або ліміт запитів). Сповіщаю користувача про тимчасову затримку без втрати тексту чернетки.",
+      "reply": "⚠️ Не вдалося опублікувати пост в Instagram: сервіс тимчасово обмежив частоту запитів (API Rate Limit). Чернетку збережено, спробуємо повторити публікацію за 15 хвилин."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "ig_publish", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "instagram" }
+  ]
+}

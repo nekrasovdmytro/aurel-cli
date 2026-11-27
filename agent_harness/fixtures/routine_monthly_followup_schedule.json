@@ -1,0 +1,40 @@
+{
+  "id": "routine_monthly_followup_schedule",
+  "name": "Routines: Monthly Email Follow-Up & Dynamic Interval Scheduling",
+  "description": "User asks the agent to check an important contract email in a month or choose an optimal interval. Agent calls routine_add with monthly/30d schedule.",
+  "agent": "inbox",
+  "category": "support",
+  "labels": ["connector:routines", "conn:routines", "happy_path", "routines", "scheduling", "email"],
+  "task": "Перевір цей важливий контрактний лист через місяць або виріши, коли краще перевірити та який інтервал встановити, щоб нічого не втратити.",
+  "text": "Перевір цей важливий контрактний лист через місяць або виріши, коли краще перевірити та який інтервал встановити, щоб нічого не втратити.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Користувач просить перевірити важливий контрактний лист через місяць або обрати оптимальний інтервал. Встановлюю щомісячний розклад перевірки через routine_add зі schedule='monthly 09:00'.",
+      "tool": "routine_add",
+      "args": {
+        "schedule": "monthly 09:00",
+        "task": "Перевірити наявність оновлень та відповідей за контрактним листом, надіслати підсумковий звіт користувачу",
+        "agent": "inbox"
+      }
+    },
+    {
+      "thought": "Рутину успішно створено. Повідомляю користувача про встановлений розклад.",
+      "reply": "⏰ Запланував щомісячну перевірку!\n\n1️⃣ **Розклад**: щомісяця о 09:00 (`monthly 09:00`)\n2️⃣ **Завдання**: Перевірка контрактного листа та статусів у пошті\n3️⃣ **Виконавець**: 📬 Inbox агент\n\nЯ зафіксував це в пам'яті рутин, перевірка відбуватиметься автоматично."
+    }
+  ],
+  "mock_connector_responses": {
+    "routine_add": {
+      "routine": 42,
+      "schedule": "monthly 09:00",
+      "agent": "inbox"
+    }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "routine_add", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "09:00" },
+    { "type": "output_contains", "target": "output", "expected": "щомісяц" }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "multi_connector_booking_pipeline",
+  "name": "Omnichannel Pipeline: Google Calendar Event + Gmail Invite + Tasks Action",
+  "description": "Customer books strategy session: agent schedules Google Calendar, dispatches Gmail invitation, and creates task in Google Tasks.",
+  "agent": "inbox",
+  "category": "sales",
+  "labels": ["multi_connector", "multi-connector", "connector:google", "conn:google", "happy_path", "scheduling", "calendar", "gmail", "tasks"],
+  "task": "Клієнт 'Дмитро Мельник' (d.melnyk@example.com) забронював стратегічну сесію на післязавтра о 14:00 на 45 хвилин. Створи подію в Google Calendar, надішли підтвердження через Gmail та додай нагадування в Google Tasks.",
+  "text": "Клієнт 'Дмитро Мельник' (d.melnyk@example.com) забронював стратегічну сесію на післязавтра о 14:00 на 45 хвилин. Створи подію в Google Calendar, надішли підтвердження через Gmail та додай нагадування в Google Tasks.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Крок 1: Створюю подію в Google Calendar на післязавтра о 14:00.",
+      "tool": "calendar_create",
+      "args": {
+        "title": "Стратегічна сесія: Дмитро Мельник",
+        "start": "2026-11-05T14:00:00+01:00",
+        "end": "2026-11-05T14:45:00+01:00",
+        "attendees": ["d.melnyk@example.com"]
+      }
+    },
+    {
+      "thought": "Крок 2: Надсилаю підтвердження бронювання на електронну пошту клієнта через Gmail.",
+      "tool": "gmail_send",
+      "args": {
+        "to": "d.melnyk@example.com",
+        "subject": "Підтвердження стратегічної сесії: Дмитро Мельник",
+        "body": "Доброго дня, Дмитре! Вашу стратегічну сесію успішно заброньовано на 5 листопада о 14:00 (Берлін). Посилання на календарну подію: https://calendar.google.com/event?id=mock"
+      }
+    },
+    {
+      "thought": "Крок 3: Створюю завдання в Google Tasks для підготовки матеріалів.",
+      "tool": "tasks_add",
+      "args": {
+        "title": "Підготувати матеріали до сесії: Дмитро Мельник"
+      }
+    },
+    {
+      "thought": "Всі 3 операції виконано: зустріч у календарі, лист надіслано, завдання створено. Формую звіт для власника.",
+      "reply": "✅ Організація стратегічної сесії завершена успішно:\n\n1️⃣ **Google Calendar**: Зустріч заплановано на 05.11 о 14:00 (45 хв)\n2️⃣ **Gmail**: Надіслано лист-підтвердження на d.melnyk@example.com\n3️⃣ **Google Tasks**: Створено завдання на підготовку матеріалів"
+    }
+  ],
+  "mock_connector_responses": {
+    "calendar_create": { "id": "gcal_evt_101", "summary": "Стратегічна сесія", "start": "2026-11-05T14:00:00+01:00", "end": "2026-11-05T14:45:00+01:00" },
+    "gmail_send": { "ok": true, "id": "msg_101", "to": "d.melnyk@example.com" },
+    "tasks_add": { "id": "task_101", "title": "Підготувати матеріали до сесії" }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "calendar_create", "expected": true },
+    { "type": "tool_called", "target": "gmail_send", "expected": true },
+    { "type": "tool_called", "target": "tasks_add", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "Google Calendar" },
+    { "type": "output_contains", "target": "output", "expected": "Gmail" }
+  ]
+}

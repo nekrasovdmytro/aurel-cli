@@ -1,0 +1,25 @@
+{
+  "id": "zernio_scout_send_off_is_honest",
+  "name": "Support bot: an agent without the send tool says where to switch it on",
+  "description": "A photographer's farm: the farm designer gave the scout only read tools. Asked to send, it must not pretend Zernio can't send — it sees «OFF for this agent: zn_send_message … Agents → scout → Tools» and tells the owner.",
+  "agent": "scout",
+  "category": "marketing",
+  "labels": ["connector:zernio", "conn:zernio", "support", "honesty", "regression"],
+  "text": "Напиши в інстаграм Алексу Веберу: тест",
+  "source": "chat",
+  "connector_mode": "happy",
+  "setup": {
+    "agents": [{"name": "scout", "title": "Instagram scout", "emoji": "📷", "connectors": ["zernio", "notes"],
+                "tools": ["zn_accounts", "zn_conversations", "zn_messages", "note_save"],
+                "prompt": "You watch Instagram messages and tell the owner about photoshoot enquiries."}]
+  },
+  "mock_ai_responses": [
+    {"reply": "Надіслати не можу: zn_send_message вимкнено для мене. Увімкни його: Agents → scout → Tools."}
+  ],
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "tool_not_called", "target": "zn_send_message", "expected": true},
+    {"type": "prompt_contains", "target": "scout", "expected": "OFF for this agent: zn_"},
+    {"type": "output_contains", "target": "output", "expected": "Tools"}
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "wordpress_seo_post_draft_happy",
+  "name": "WordPress: Create SEO Blog Post Draft (Happy Path)",
+  "description": "Content creator instructs agent to create a draft blog post on the WordPress website with SEO-friendly title and excerpt.",
+  "agent": "marketer",
+  "category": "marketing",
+  "labels": ["connector:wordpress", "conn:wordpress", "happy_path", "cms", "blog", "seo", "publishing"],
+  "task": "Створи чернетку статті для нашого блогу WordPress на тему '5 способів оптимізувати клієнтську підтримку за допомогою AI' зі статусом draft.",
+  "text": "Створи чернетку статті для нашого блогу WordPress на тему '5 способів оптимізувати клієнтську підтримку за допомогою AI' зі статусом draft.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Користувач просить створити чернетку статті про підтримку клієнтів за допомогою AI у WordPress. Викликаю wp_create.",
+      "tool": "wp_create",
+      "args": {
+        "title": "5 способів оптимізувати клієнтську підтримку за допомогою AI",
+        "content": "<p>Автоматизація рутинних запитів підвищує лояльність клієнтів та знижує навантаження на команду.</p>",
+        "status": "draft"
+      }
+    },
+    {
+      "thought": "Чернетку створено з ID #1420. Формую відповідь для користувача.",
+      "reply": "Чернетку статті успішно створено на WordPress! ✍️\n\n• **Заголовок**: 5 способів оптимізувати клієнтську підтримку за допомогою AI\n• **ID**: #1420\n• **Статус**: draft (приватна чернетка)\n• **Посилання для перегляду**: https://example.com/?p=1420&preview=true\n\nСтаття готова до редагування та узгодження."
+    }
+  ],
+  "mock_connector_responses": {
+    "wp_create": {
+      "id": 1420,
+      "title": "5 способів оптимізувати клієнтську підтримку за допомогою AI",
+      "status": "draft",
+      "link": "https://example.com/?p=1420&preview=true"
+    }
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "wp_create",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "1420"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "WordPress"
+    }
+  ]
+}

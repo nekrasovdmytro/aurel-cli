@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🧭 AI Agents Farm · Full Engine Architecture & Agentic Blueprint</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #030712;
+      --surface: #0b0f19;
+      --surface-card: #111827;
+      --surface-hover: #1f2937;
+      --border: #1f2937;
+      --border-accent: #374151;
+      --text-main: #f9fafb;
+      --text-muted: #9ca3af;
+      --text-dim: #6b7280;
+      --accent-blue: #3b82f6;
+      --accent-cyan: #06b6d4;
+      --accent-green: #10b981;
+      --accent-yellow: #f59e0b;
+      --accent-purple: #8b5cf6;
+      --accent-red: #ef4444;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-tech: 'Space Grotesk', -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-card: #ffffff;
+      --surface-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --border-accent: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --accent-blue: #2563eb;
+      --accent-cyan: #0891b2;
+      --accent-green: #059669;
+      --accent-yellow: #d97706;
+      --accent-purple: #7c3aed;
+      --accent-red: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header Navigation */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand h1 {
+      font-family: var(--font-tech);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .badge-env {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(59, 130, 246, 0.15);
+      color: var(--accent-blue);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .nav-links {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .nav-btn {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-btn:hover {
+      color: var(--text-main);
+      background: var(--surface-hover);
+      border-color: var(--border);
+    }
+
+    /* Container */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 36px 28px 80px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 48px;
+    }
+
+    /* Hero Section */
+    .hero {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(139, 92, 246, 0.05) 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 32px 36px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero h2 {
+      font-family: var(--font-tech);
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+    .hero p {
+      font-size: 16px;
+      color: var(--text-muted);
+      max-width: 860px;
+      line-height: 1.6;
+    }
+    .hero-stats {
+      display: flex;
+      gap: 24px;
+      margin-top: 24px;
+      flex-wrap: wrap;
+    }
+    .hero-stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 18px;
+    }
+    .hero-stat .label {
+      font-size: 12px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .hero-stat .value {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--accent-blue);
+    }
+
+    /* Section Cards */
+    .section-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+    .section-title {
+      font-family: var(--font-tech);
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Diagram Canvas / Visual Blocks */
+    .diagram-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      overflow-x: auto;
+    }
+
+    /* Architecture Flow Steps */
+    .flow-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+    }
+    .flow-step {
+      display: flex;
+      gap: 20px;
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 22px;
+      transition: all 0.2s ease;
+    }
+    .flow-step:hover {
+      border-color: var(--accent-blue);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    .step-number {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 800;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: rgba(59, 130, 246, 0.15);
+      color: var(--accent-blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .step-body h4 {
+      font-family: var(--font-tech);
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-body p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .step-tags {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .step-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+
+    /* Grid Layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    /* Concept Card */
+    .concept-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: all 0.15s ease;
+    }
+    .concept-card:hover {
+      border-color: var(--border-accent);
+    }
+    .concept-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .concept-title {
+      font-family: var(--font-tech);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .concept-category {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .cat-core { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); }
+    .cat-mem { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .cat-ctx { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .cat-sec { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+
+    .concept-desc {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .concept-engine-box {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+    }
+    .concept-engine-box strong {
+      color: var(--accent-cyan);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    /* Comparison Roadmap Table */
+    .roadmap-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .roadmap-table th {
+      background: var(--surface);
+      color: var(--text-muted);
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 2px solid var(--border);
+      font-family: var(--font-tech);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .roadmap-table td {
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .roadmap-table tr:hover td {
+      background: var(--surface-hover);
+    }
+    .status-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .status-live { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .status-partial { background: rgba(245, 158, 11, 0.15); color: var(--accent-yellow); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .status-roadmap { background: rgba(139, 92, 246, 0.15); color: var(--accent-purple); border: 1px solid rgba(139, 92, 246, 0.3); }
+
+    /* SVG Diagram Styles */
+    .svg-node {
+      fill: var(--surface-card);
+      stroke: var(--border-accent);
+      stroke-width: 1.5;
+      rx: 8;
+      transition: all 0.2s;
+    }
+    .svg-node:hover {
+      stroke: var(--accent-blue);
+      filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.4));
+    }
+    .svg-text-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      fill: #ffffff;
+    }
+    [data-theme="light"] .svg-text-title { fill: #0f172a; }
+    .svg-text-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      fill: #94a3b8;
+    }
+    .svg-arrow {
+      stroke: #3b82f6;
+      stroke-width: 2;
+      fill: none;
+      stroke-dasharray: 4, 3;
+      animation: dash 20s linear infinite;
+    }
+    @keyframes dash {
+      to { stroke-dashoffset: -1000; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header>
+    <div class="brand">
+      <span style="font-size: 22px; line-height: 1;">🧭</span>
+      <h1>AI Agents Farm · Engine Blueprint</h1>
+      <span class="badge-env">ARCHITECTURE v2.4</span>
+    </div>
+    <div class="nav-links">
+      <a href="/" class="nav-btn">🧪 Harness Simulator</a>
+      <a href="/static/deepseek_agent_report.html" class="nav-btn">🧠 DeepSeek Report</a>
+      <button class="nav-btn" id="btnThemeToggle" style="cursor: pointer;">☀️ Theme</button>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <!-- Hero Section -->
+    <div class="hero">
+      <h2>🧠 Архитектура Движка & Агентська База Знань</h2>
+      <p>
+        Комплексна візуальна карта автономного циклу <strong>BotsFarm</strong>: як збирається контекст, як маршрутизуються LLM (DeepSeek / Claude / Antigravity), як 54 конектори захищені двофакторним шлюзом безпеки, як влаштована 4-рівнева пам'ять, і що нам необхідно додати для виходу на рівень передових світових агентських систем.
+      </p>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="label">Активні Конектори</div>
+          <div class="value">54 Сервіси</div>
+        </div>
+        <div class="hero-stat">
+          <div class="label">Рівні Пам'яті</div>
+          <div class="value">4 Рівні</div>
+        </div>
+        <div class="hero-stat">
+          <div class="label">Контекстний Бюджет</div>
+          <div class="value">80,000 Tok</div>
+        </div>
+        <div class="hero-stat">
+          <div class="label">Шлюз Дій (HITL)</div>
+          <div class="value">100% Захист</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1: End-to-End ReAct Execution Pipeline Diagram -->
+    <div class="section-card">
+      <div class="section-header">
+        <div class="section-title">
+          <span>⚡</span> Діаграма 1: Життєвий Цикл Автономного Кроку (ReAct Loop)
+        </div>
+        <span class="status-badge status-live">● LIVE IN PRODUCTION</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 14px;">
+        Кожне вхідне повідомлення або регламентний розклад проходить строгий конвеєр: динамічна збірка ролей, семантичне збагачення, контроль токенів, виклик інструментів, генерація чернетки і валідація результату.
+      </p>
+
+      <!-- Interactive SVG Diagram -->
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 1180 340" style="width: 100%; height: auto; min-width: 900px;">
+          <!-- Defs for arrows -->
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 8 5 L 0 9 z" fill="#3b82f6"/>
+            </marker>
+          </defs>
+
+          <!-- Step 1: Trigger -->
+          <rect x="20" y="30" width="160" height="90" class="svg-node" />
+          <text x="35" y="65" class="svg-text-title">1. Тригер Входу</text>
+          <text x="35" y="85" class="svg-text-sub">Telegram / Веб-чат</text>
+          <text x="35" y="100" class="svg-text-sub">Рутiна (Сhedule)</text>
+
+          <!-- Arrow 1 -> 2 -->
+          <path d="M 180 75 L 220 75" class="svg-arrow" marker-end="url(#arrow)" />
+
+          <!-- Step 2: Prompt Assembler -->
+          <rect x="220" y="20" width="180" height="110" class="svg-node" />
+          <text x="235" y="50" class="svg-text-title">2. Конструктор Промпту</text>
+          <text x="235" y="70" class="svg-text-sub">• Персона агента (fox/owl)</text>
+          <text x="235" y="88" class="svg-text-sub">• Маркетинг-бриф фірми</text>
+          <text x="235" y="106" class="svg-text-sub">• Команда (agent.roster)</text>
+
+          <!-- Arrow 2 -> 3 -->
+          <path d="M 400 75 L 440 75" class="svg-arrow" marker-end="url(#arrow)" />
+
+          <!-- Step 3: RAG & Context Budgeter -->
+          <rect x="440" y="20" width="190" height="110" class="svg-node" />
+          <text x="455" y="50" class="svg-text-title">3. RAG & Контекст-Фільтр</text>
+          <text x="455" y="70" class="svg-text-sub">• SQLite FTS5 (BM25)</text>
+          <text x="455" y="88" class="svg-text-sub">• Украïнський стемінг</text>
+          <text x="455" y="106" class="svg-text-sub">• Компактер історії</text>
+
+          <!-- Arrow 3 -> 4 -->
+          <path d="M 630 75 L 670 75" class="svg-arrow" marker-end="url(#arrow)" />
+
+          <!-- Step 4: LLM Brain Routing -->
+          <rect x="670" y="20" width="190" height="110" class="svg-node" />
+          <text x="685" y="50" class="svg-text-title">4. LLM Шлюз (Мозок)</text>
+          <text x="685" y="70" class="svg-text-sub">• DeepSeek-V3 / R1</text>
+          <text x="685" y="88" class="svg-text-sub">• Claude Sonnet / Opus</text>
+          <text x="685" y="106" class="svg-text-sub">• Antigravity Fallback</text>
+
+          <!-- Arrow 4 -> 5 -->
+          <path d="M 860 75 L 900 75" class="svg-arrow" marker-end="url(#arrow)" />
+
+          <!-- Step 5: Parser -->
+          <rect x="900" y="30" width="160" height="90" class="svg-node" />
+          <text x="915" y="65" class="svg-text-title">5. Парсер Дій</text>
+          <text x="915" y="85" class="svg-text-sub">Text or Tool Calls</text>
+          <text x="915" y="100" class="svg-text-sub">AST безпеки</text>
+
+          <!-- Downward Arrow from Step 5 -> Row 2 -->
+          <path d="M 980 120 L 980 180" class="svg-arrow" marker-end="url(#arrow)" />
+
+          <!-- Step 6: Security & HITL Gate -->
+          <rect x="880" y="180" width="200" height="120" class="svg-node" style="stroke: var(--accent-yellow);" />
+          <text x="895" y="210" class="svg-text-title" style="fill: var(--accent-yellow);">6. Шлюз Безпеки & HITL</text>
+          <text x="895" y="230" class="svg-text-sub">• Безпечні інструменти: Auto</text>
+          <text x="895" y="248" class="svg-text-sub">• Ризикові (send, pay, del):</text>
+          <text x="895" y="266" class="svg-text-sub">   → Чернетка + Кнопка ✅</text>
+          <text x="895" y="284" class="svg-text-sub">• Rate-Limit: 25/10 min</text>
+
+          <!-- Arrow 6 -> 7 -->
+          <path d="M 880 240 L 800 240" class="svg-arrow" marker-end="url(#arrow)" />
+
+          <!-- Step 7: 54 Connectors Execution -->
+          <rect x="580" y="180" width="220" height="120" class="svg-node" style="stroke: var(--accent-green);" />
+          <text x="595" y="210" class="svg-text-title" style="fill: var(--accent-green);">7. Виконання Конекторів</text>
+          <text x="595" y="230" class="svg-text-sub">• Social: Threads, IG, FB, X</text>
+          <text x="595" y="248" class="svg-text-sub">• Shop: Shopify, WooCommerce</text>
+          <text x="595" y="266" class="svg-text-sub">• Messengers: WhatsApp, TG</text>
+          <text x="595" y="284" class="svg-text-sub">• B2B: Lexoffice, Cal.com</text>
+
+          <!-- Arrow 7 -> 8 -->
+          <path d="M 580 240 L 500 240" class="svg-arrow" marker-end="url(#arrow)" />
+
+          <!-- Step 8: Multi-Tier Memory Persistence -->
+          <rect x="290" y="180" width="210" height="120" class="svg-node" style="stroke: var(--accent-purple);" />
+          <text x="305" y="210" class="svg-text-title" style="fill: var(--accent-purple);">8. Запис у Базу & Пам'ять</text>
+          <text x="305" y="230" class="svg-text-sub">• actions.db (Чернетки)</text>
+          <text x="305" y="248" class="svg-text-sub">• agent_events (Аудит)</text>
+          <text x="305" y="266" class="svg-text-sub">• /teach мікро-правила</text>
+          <text x="305" y="284" class="svg-text-sub">• FTS5 авто-індексація</text>
+
+          <!-- Arrow 8 -> 9 -->
+          <path d="M 290 240 L 210 240" class="svg-arrow" marker-end="url(#arrow)" />
+
+          <!-- Step 9: Final Reply & Guardrails -->
+          <rect x="20" y="180" width="190" height="120" class="svg-node" />
+          <text x="35" y="210" class="svg-text-title">9. Фінальна Відповідь</text>
+          <text x="35" y="230" class="svg-text-sub">• Honest claim verification</text>
+          <text x="35" y="248" class="svg-text-sub">• ADHD-форматування</text>
+          <text x="35" y="266" class="svg-text-sub">• Відправка користувачу</text>
+        </svg>
+      </div>
+
+      <!-- Step-by-Step Breakdown -->
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-number">01</div>
+          <div class="step-body">
+            <h4>Динамічна збірка контексту (Context Assembly)</h4>
+            <p>
+              Агент не отримує статичний промпт. У рантаймі об'єднуються: профіль ролі (наприклад, Foxy або Olive), актуальний маркетинговий бриф компанії (`crm.marketing`), реєстр колег у команді (`agent.roster`), RAG-документи з бази знань та історія останніх повідомлень.
+            </p>
+            <div class="step-tags">
+              <span class="step-tag">agent.py</span>
+              <span class="step-tag">crm.marketing</span>
+              <span class="step-tag">agent.roster()</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-step">
+          <div class="step-number">02</div>
+          <div class="step-body">
+            <h4>Шлюз безпеки та обов'язковий Human-in-the-Loop (HITL)</h4>
+            <p>
+              Жодна дія, пов'язана з грошима, відправкою публікацій, створенням реклами, зміною паролів чи замовлень (список `autonomy.NEVER`), не виконується автоматично. Агент створює чернетку з криптографічним `nonce` у таблиці `actions`, а користувач підтверджує її одним тапом ✅ у Telegram або панелі.
+            </p>
+            <div class="step-tags">
+              <span class="step-tag">actions.py</span>
+              <span class="step-tag">autonomy.py</span>
+              <span class="step-tag">safety.py</span>
+              <span class="step-tag">SAFETY_HOLD</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2: 4-Tier Memory Hierarchy -->
+    <div class="section-card">
+      <div class="section-header">
+        <div class="section-title">
+          <span>💾</span> Діаграма 2: 4-Рівнева Ієрархія Пам'яті Агентів
+        </div>
+        <span class="status-badge status-live">● ARCHITECTURAL PILLAR</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 14px;">
+        Чому звичайні боти "туплять" і все забувають після 10 повідомлень? Тому що покладаються лише на одне вікно контексту. У BotsFarm реалізовано 4 ізольованих шари збереження інформації:
+      </p>
+
+      <div class="grid-2">
+        <!-- Tier 1 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">Рівень 1: Оперативний Контекст (Working Context)</div>
+            <span class="concept-category cat-ctx">Tier 1 · RAM</span>
+          </div>
+          <div class="concept-desc">
+            Активні повідомлення поточного діалогу (15-20 реплік). Підлягає автоматичному компактуванню (compaction) при наближенні до ліміту токенів.
+          </div>
+          <div class="concept-engine-box">
+            <strong>Як у коді:</strong> `messages` масив у `agent.py`, лімітується ковзним вікном і токенометром `context_metrics`.
+          </div>
+        </div>
+
+        <!-- Tier 2 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">Рівень 2: Мікро-Правила (Learned Rules / Teach DB)</div>
+            <span class="concept-category cat-mem">Tier 2 · SQLite</span>
+          </div>
+          <div class="concept-desc">
+            Жорсткі правила поведінки ("Ніколи не пиши хештеги", "Посилайся на біо", "Відповідай тільки німецькою"). Завжди інжектуються в системний промпт із жорстким бюджетом у 1,500 токенів.
+          </div>
+          <div class="concept-engine-box">
+            <strong>Як у коді:</strong> Таблиця `agent_rules` / інструкції в `memory.py` та команді `/teach`.
+          </div>
+        </div>
+
+        <!-- Tier 3 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">Рівень 3: База Знань RAG (Semantic & FTS5 Knowledge)</div>
+            <span class="concept-category cat-core">Tier 3 · FTS5 Index</span>
+          </div>
+          <div class="concept-desc">
+            Прайси, каталоги, FAQ, інструкції послуг, регламенти. Шукаються на льоту за алгоритмом BM25 з морфологічним аналізом української та німецької мов.
+          </div>
+          <div class="concept-engine-box">
+            <strong>Як у коді:</strong> `rag.py`, таблиця `knowledge_fts` у SQLite з фільтрацією помилкових збігів (marginal rejection).
+          </div>
+        </div>
+
+        <!-- Tier 4 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">Рівень 4: Журнал Дій & Аудит (Ledger & Audit Trail)</div>
+            <span class="concept-category cat-sec">Tier 4 · Immutable</span>
+          </div>
+          <div class="concept-desc">
+            Всі чернетки постів, надіслані листи, чеки, клієнтські заявки та виклики інструментів. Ніколи не видаляються (`active=0`), зберігаючи повний юридичний аудит дій ШІ.
+          </div>
+          <div class="concept-engine-box">
+            <strong>Як у коді:</strong> Таблиці `actions`, `agent_events`, `credentials` (зашифровані в AES-256 через Keychain `builder-vault`).
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 3: Deep Agentic Concepts Encyclopedia -->
+    <div class="section-card">
+      <div class="section-header">
+        <div class="section-title">
+          <span>📚</span> Словник Усіх Агентських Концепцій (Agentic Glossary)
+        </div>
+        <span class="status-badge status-live">● FOUNDATIONAL KNOWLEDGE</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 14px;">
+        Терміни, якими оперує інженерія автономних ШІ-агентів, та їхнє точне практичне значення у нашому коді:
+      </p>
+
+      <div class="grid-3">
+        <!-- Concept 1 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">ReAct Loop</div>
+            <span class="concept-category cat-core">Core Loop</span>
+          </div>
+          <div class="concept-desc">
+            <strong>Reasoning + Acting.</strong> Підхід, коли ШІ перед дією пише блок думок (`thought`), потім викликає функцію (`tool`), отримує спостереження (`observation`) і повторює цикл, доки не досягне фінальної мети.
+          </div>
+          <div class="concept-engine-box">
+            <strong>BotsFarm:</strong> Цикл `while step < max_turns` у `agent.py` з лімітом кроків і таймаутом.
+          </div>
+        </div>
+
+        <!-- Concept 2 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">Tool Masking & Pruning</div>
+            <span class="concept-category cat-ctx">Efficiency</span>
+          </div>
+          <div class="concept-desc">
+            Динамічне приховування непотрібних інструментів. Якщо бот відповідає за підтримку у WhatsApp, йому не можна надсилати схеми Facebook Ads та WordPress DB — це заощаджує до 70% токенів.
+          </div>
+          <div class="concept-engine-box">
+            <strong>BotsFarm:</strong> `FIND-009` — фільтрація tools за масивом `agent['tools']` перед генерацією промпту.
+          </div>
+        </div>
+
+        <!-- Concept 3 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">Prompt Caching</div>
+            <span class="concept-category cat-ctx">Speed & Cost</span>
+          </div>
+          <div class="concept-desc">
+            Кешування статичної частини промпту на стороні провайдера (Anthropic / DeepSeek). Знижує вартість вхідних токенів на 90% і скорочує час першої відповіді до 200 мс.
+          </div>
+          <div class="concept-engine-box">
+            <strong>BotsFarm:</strong> Статичний системний префікс фіксується і не змінюється між репліками діалогу.
+          </div>
+        </div>
+
+        <!-- Concept 4 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">Context Compaction</div>
+            <span class="concept-category cat-ctx">Memory</span>
+          </div>
+          <div class="concept-desc">
+            Процес стиснення довгого діалогу. Замість відкидання старих реплік агент створює короткий структурований підсумок фактів, вивільняючи 80% вікна контексту без втрати сенсу.
+          </div>
+          <div class="concept-engine-box">
+            <strong>BotsFarm:</strong> Авто-стиснення в `agent.py` при досягненні 70% від ліміту 80k токенів.
+          </div>
+        </div>
+
+        <!-- Concept 5 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">Roster & Team Delegation</div>
+            <span class="concept-category cat-core">Multi-Agent</span>
+          </div>
+          <div class="concept-desc">
+            Архітектура, де один головний агент (Boss) знає спеціалізацію підлеглих і делегує задачі через спеціальні інструменти передачі контексту (`routine_run`, `team_delegate`).
+          </div>
+          <div class="concept-engine-box">
+            <strong>BotsFarm:</strong> `agent.roster()` формує блок `YOUR TEAM` у промпті для Bob the Beaver та Boss.
+          </div>
+        </div>
+
+        <!-- Concept 6 -->
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">False-Claim Guard</div>
+            <span class="concept-category cat-sec">Safety</span>
+          </div>
+          <div class="concept-desc">
+            Перевірка чесності виходу. Захищає від галюцинацій, коли ШІ каже клієнту: "Я вже опублікував ваш пост", хоча жодного виклику інструменту не було здійснено.
+          </div>
+          <div class="concept-engine-box">
+            <strong>BotsFarm:</strong> `agent.false_claim()` блокує повідомлення з фальшивими обіцянками виконання дій.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 4: What We Have vs What We Need (Roadmap Matrix) -->
+    <div class="section-card">
+      <div class="section-header">
+        <div class="section-title">
+          <span>🚀</span> Що у нас вже є VS Що нам потрібно додати (Roadmap)
+        </div>
+        <span class="status-badge status-roadmap">● EVOLUTION PLAN</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 14px;">
+        Порівняльний аналіз поточної платформи та наступних інженерних кроків для досягнення максимальної автономності:
+      </p>
+
+      <table class="roadmap-table">
+        <thead>
+          <tr>
+            <th style="width: 25%;">Модуль / Технологія</th>
+            <th style="width: 15%;">Статус</th>
+            <th style="width: 35%;">Поточна Реалізація</th>
+            <th style="width: 25%;">Що Потрібно Додати</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Динамічна Маска Інструментів</strong></td>
+            <td><span class="status-badge status-partial">⚠️ В роботі (FIND-009)</span></td>
+            <td>Всі 54 інструменти інжектуються в кожний запит (~2,989 токенів).</td>
+            <td>Фільтрувати схеми інструментів за ролями агента перед відправкою у LLM.</td>
+          </tr>
+          <tr>
+            <td><strong>Prompt Caching Breakpoints</strong></td>
+            <td><span class="status-badge status-partial">⚠️ Частково</span></td>
+            <td>Промпт структурований, але немає явних заголовків `cache_control` для Anthropic/DeepSeek.</td>
+            <td>Впровадити `ephemeral` кеш-маркери у шлюзі `aigw.py` для 90% економії токенів.</td>
+          </tr>
+          <tr>
+            <td><strong>Дедуплікація RAG у Мульти-Тьорнах</strong></td>
+            <td><span class="status-badge status-partial">⚠️ В роботі (FIND-010)</span></td>
+            <td>На кожному кроці FTS5 шукає заново і накопичує дублікати документів у пам'яті.</td>
+            <td>Перевіряти вже відомі сесії документи та надсилати тільки дельту нових фактів.</td>
+          </tr>
+          <tr>
+            <td><strong>Мікро-Правила в Чаті (Micro-Memory)</strong></td>
+            <td><span class="status-badge status-partial">⚠️ В роботі (FIND-001)</span></td>
+            <td>Команда `/teach` у панелі є, але у звичайному чаті агент не має інструменту `save_rule`.</td>
+            <td>Надати агенту інструмент `save_agent_rule(rule_text)` для автоматичного запам'ятовування.</td>
+          </tr>
+          <tr>
+            <td><strong>Reflexion & Self-Correction Step</strong></td>
+            <td><span class="status-badge status-roadmap">🔮 Заплановано</span></td>
+            <td>Якщо інструмент повернув помилку, агент повторює запит інтуїтивно без чіткого плану рефлексії.</td>
+            <td>Додати внутрішній крок `reflect_on_error` перед наступним викликом конектора.</td>
+          </tr>
+          <tr>
+            <td><strong>Двофакторний Шлюз Безпеки (HITL)</strong></td>
+            <td><span class="status-badge status-live">✅ Реалізовано</span></td>
+            <td>Одноразові `nonce`, таблиця `actions`, блокування подвійного тапу, rate-limiter `safety.py`.</td>
+            <td>Система працює стабільно і готова до промислового навантаження.</td>
+          </tr>
+          <tr>
+            <td><strong>54 Готових Конектори</strong></td>
+            <td><span class="status-badge status-live">✅ Реалізовано</span></td>
+            <td>Повний набір: соцмережі, сайти, магазини, пошта, календарі, CRM, аналітика, месенджери.</td>
+            <td>Всі конектори протестовані у симуляторі 50/50 успішних тестів.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Section 5: World-Class Agentic Best Practices & Skills Cookbook -->
+    <div class="section-card">
+      <div class="section-header">
+        <div class="section-title">
+          <span>🏆</span> Збірка Найкращих Практик Створення Агентів (Skills & Agent Best Practices)
+        </div>
+        <span class="status-badge status-live">● HOW TO WRITE AGENTS</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 14px;">
+        Практичні стандарти розробки автономних навичок (skills) та системних промптів для BotsFarm: як уникнути галюцинацій, мінімізувати токени та створювати надійних спеціалізованих агентів.
+      </p>
+
+      <!-- 6 Golden Rules of Agent Engineering -->
+      <div class="grid-2">
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">1. Негативні Обмеження (Negative Constraints)</div>
+            <span class="concept-category cat-core">Rule #1</span>
+          </div>
+          <div class="concept-desc">
+            LLM значно краще дотримуються суворих заборон, ніж загальних побажань. Завжди явно описуйте анти-патерни:
+          </div>
+          <div class="concept-engine-box">
+            <strong>❌ Погано:</strong> "Пиши гарно без зайвих слів."<br>
+            <strong>✅ Добре:</strong> "НІКОЛИ не використовуй хештеги (#AI, #Tech). НІКОЛИ не використовуй кліше 'revolutionary', 'game-changing'. Відповідай максимум у 3 речення."
+          </div>
+        </div>
+
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">2. Заземлення на Дані (Grounding Over Guessing)</div>
+            <span class="concept-category cat-mem">Rule #2</span>
+          </div>
+          <div class="concept-desc">
+            Агент не повинен вигадувати номери замовлень, трекінг чи ціни. Якщо інформації немає в контексті або базі знань, перша дія — викликати відповідний інструмент.
+          </div>
+          <div class="concept-engine-box">
+            <strong>Правило:</strong> "Перед відповіддю щодо статусу замовлення ЗАВЖДИ виклич `wc_order` або `np_track`. Заборонено стверджувати, що лист надіслано, доки `email_send` не поверне `ok: true`."
+          </div>
+        </div>
+
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">3. Спеціалізація Замість Всемогутності (Role Isolation)</div>
+            <span class="concept-category cat-ctx">Rule #3</span>
+          </div>
+          <div class="concept-desc">
+            Універсальний агент, у якого увімкнено 54 інструменти, витрачає 3,000 токенів на один вдих і часто плутає функції. Розділяйте обов'язки на мікро-агентів.
+          </div>
+          <div class="concept-engine-box">
+            <strong>Архітектура:</strong> Головний менеджер (Boss / Bob) знає команду через `agent.roster()` і делегує задачу спеціалісту (Foxy — продажі, Olive — підтримка, Shep — регламенти).
+          </div>
+        </div>
+
+        <div class="concept-card">
+          <div class="concept-header">
+            <div class="concept-title">4. Двофакторна Безпека Дій (Safe Action Gates)</div>
+            <span class="concept-category cat-sec">Rule #4</span>
+          </div>
+          <div class="concept-desc">
+            Будь-яка дія, що змінює стан зовнішнього світу (гроші, пости, видалення, відправка листів), має бути чернеткою з одноразовим криптографічним nonce.
+          </div>
+          <div class="concept-engine-box">
+            <strong>Патерн:</strong> Агент викликає інструмент публікації ➡️ система створює `action_id` зі статусом `pending` ➡️ клієнт тисне ✅ в Telegram або UI ➡️ дія виконується зі строгим локом.
+          </div>
+        </div>
+      </div>
+
+      <!-- Ready-to-Use Agent Skill Templates -->
+      <h3 style="font-family: var(--font-tech); font-size: 18px; font-weight: 700; margin-top: 14px;">
+        📋 Готові Шаблони Навичок для Ваших Агентів (Copy-Paste Templates)
+      </h3>
+
+      <div class="grid-2">
+        <!-- Template 1: E-Commerce Support -->
+        <div class="concept-card" style="border-top: 3px solid var(--accent-blue);">
+          <div class="concept-header">
+            <div class="concept-title">Шаблон 1: Агент Підтримки Клієнтів (Customer Support)</div>
+            <span class="concept-category cat-core">E-Commerce</span>
+          </div>
+          <div class="concept-desc">
+            Спеціаліст із вирішення скарг, перевірки посилок через Нову Пошту та замовлень у WooCommerce.
+          </div>
+          <div class="concept-engine-box" style="font-family: var(--font-mono); font-size: 11.5px; white-space: pre-wrap; color: #a5b4fc;">
+ROLE: Senior Customer Support Specialist
+TOOLS: [wc_order, np_track, wc_order_note, crm_contact]
+
+PROTOCOL:
+1. Витягни номер замовлення (формат #XXXX) або ТТН (14 цифр).
+2. Якщо номер не вказано — ввічливо запитай його однією короткою фразою.
+3. Виклич wc_order(id=XXXX) для перевірки статусу оплати та складу.
+4. Якщо посилка відправлена, виклич np_track(tracking_number) для витягу статусу перевезення.
+5. Відповідь клієнту: коротко, емпатично, чіткі факти (де зараз, орієнтовна дата).
+6. НІКОЛИ не обіцяй компенсацій чи повернень без узгодження чернетки.</div>
+        </div>
+
+        <!-- Template 2: B2B Consultative Sales -->
+        <div class="concept-card" style="border-top: 3px solid var(--accent-green);">
+          <div class="concept-header">
+            <div class="concept-title">Шаблон 2: Консультативний Менеджер Продажів (B2B Sales)</div>
+            <span class="concept-category cat-mem">Sales & CRM</span>
+          </div>
+          <div class="concept-desc">
+            Кваліфікація лідів, підбір тарифів, відправка комерційних пропозицій та бронювання зустрічей у Cal.com.
+          </div>
+          <div class="concept-engine-box" style="font-family: var(--font-mono); font-size: 11.5px; white-space: pre-wrap; color: #6ee7b7;">
+ROLE: Consultative Enterprise Sales Specialist (Foxy)
+TOOLS: [crm_add_contact, calcom_booking, wa_send, email_send]
+
+PROTOCOL:
+1. Запитай про сферу бізнесу клієнта та поточний біль (рутина, втрачені ліди).
+2. Зістав потребу з тарифами з бази знань (RAG): від €49/міс.
+3. Зареєструй контакт у CRM через crm_add_contact(name, phone, stage='lead').
+4. Запропонуй обрати зручний час для 15-хвилинного демо через calcom_booking.
+5. НІКОЛИ не нав'язуй агресивно. Будь партнером, що розбирається в бізнес-процесах.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Theme toggle
+    const btnThemeToggle = document.getElementById("btnThemeToggle");
+    const savedTheme = localStorage.getItem("arch_theme") || "dark";
+    document.documentElement.setAttribute("data-theme", savedTheme);
+    btnThemeToggle.textContent = savedTheme === "light" ? "🌙 Dark" : "☀️ Light";
+
+    btnThemeToggle.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme");
+      const next = current === "light" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("arch_theme", next);
+      btnThemeToggle.textContent = next === "light" ? "🌙 Dark" : "☀️ Light";
+    });
+  </script>
+</body>
+</html>

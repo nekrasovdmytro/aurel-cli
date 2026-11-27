@@ -1,0 +1,57 @@
+{
+  "id": "team_rules_avoided_word_reply",
+  "name": "📜 Team rules: «never say magic» — the reply goes back once and comes out clean",
+  "description": "The owner (a Christian) set a team rule and the avoided word «magic». The agent's first draft uses it; the code sends it back; the final answer has no such word.",
+  "agent": "boss",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "team_rules",
+    "guard"
+  ],
+  "text": "Опиши нашу нову свічку одним реченням англійською",
+  "source": "chat",
+  "setup": {
+    "team_rules": {
+      "text": "I am a Christian — keep every text respectful of faith.",
+      "avoid": [
+        "magic"
+      ]
+    }
+  },
+  "mock_ai_responses": [
+    {
+      "reply": "Our new candle fills your home with pure magic ✨"
+    },
+    {
+      "reply": "Our new candle fills your home with warm, peaceful light ✨"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "prompt_contains",
+      "target": "boss",
+      "expected": "THE OWNER'S RULES FOR THE WHOLE TEAM"
+    },
+    {
+      "type": "prompt_contains",
+      "target": "boss",
+      "expected": "respectful of faith"
+    },
+    {
+      "type": "prompt_contains",
+      "target": "boss",
+      "expected": "never wants these words"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "peaceful light"
+    }
+  ]
+}

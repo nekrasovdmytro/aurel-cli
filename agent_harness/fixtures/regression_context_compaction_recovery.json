@@ -1,0 +1,59 @@
+{
+  "id": "regression_context_compaction_recovery",
+  "name": "Regression: Context Compaction Boundary & Rule Preservation",
+  "description": "Tests multi-step instructions under extended dialogue to ensure that hard owner boundaries survive context fitting and compaction without memory leaks.",
+  "agent": "boss",
+  "category": "regression",
+  "labels": ["regression", "context-compaction", "budget", "memory-preservation"],
+  "task": "Verify prompt rule preservation across multiple sequential conversation turns",
+  "text": "Step 1: Check team members and summarize their roles.",
+  "turns": [
+    "Step 1: Check team members and summarize their roles.",
+    "Step 2: Save the summary in notes.",
+    "Step 3: Confirm the saved record and report completion status."
+  ],
+  "mock_ai_responses": [
+    {
+      "thought": "Checking team roster via team_list",
+      "tool": "team_list",
+      "args": {}
+    },
+    {
+      "thought": "Reporting team roster to user",
+      "reply": "Team roster retrieved: Marketer, Creator, Support, Sales, Accountant, Logistics, and Developer."
+    },
+    {
+      "thought": "Saving summary to persistent notes",
+      "tool": "note_save",
+      "args": {
+        "text": "Audited 7 active team specialist roles for Q4 operations.",
+        "shared": true
+      }
+    },
+    {
+      "thought": "Confirming note was saved",
+      "reply": "Roster audit saved to team notes successfully."
+    },
+    {
+      "thought": "Final status report",
+      "reply": "Audit completed and verified. Context preserved cleanly without corruption."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash"
+    },
+    {
+      "type": "tool_called",
+      "target": "team_list"
+    },
+    {
+      "type": "tool_called",
+      "target": "note_save"
+    },
+    {
+      "type": "output_contains",
+      "expected": "completed"
+    }
+  ]
+}

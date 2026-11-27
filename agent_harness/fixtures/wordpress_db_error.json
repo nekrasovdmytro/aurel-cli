@@ -1,0 +1,45 @@
+{
+  "id": "wordpress_db_error",
+  "name": "WordPress: Database Connection Error 500 (Error Path)",
+  "description": "Simulates WordPress REST API returning 500 Internal Server Error due to database connection exhaustion.",
+  "agent": "marketer",
+  "category": "marketing",
+  "labels": ["connector:wordpress", "conn:wordpress", "error_path", "resilience", "cms", "error_handling"],
+  "task": "Опублікуй термінову новину в блозі WordPress: 'Технічні роботи завершено'.",
+  "text": "Опублікуй термінову новину в блозі WordPress: 'Технічні роботи завершено'.",
+  "source": "chat",
+  "connector_mode": "error",
+  "error_tools": ["wp_create"],
+  "mock_ai_responses": [
+    {
+      "thought": "Створюю термінову новину на WordPress через wp_create.",
+      "tool": "wp_create",
+      "args": {
+        "title": "Технічні роботи завершено",
+        "content": "<p>Усі системи працюють у штатному режимі.</p>"
+      }
+    },
+    {
+      "thought": "WordPress API відповів помилкою 500. Сповіщаю користувача та зберігаю чернетку.",
+      "reply": "⚠️ Не вдалося зберегти публікацію на WordPress. Сервер сайту відповів помилкою 500 (Error establishing a database connection). Рекомендую перевірити навантаження на MySQL сервер хостингу. Чернетку збережено локально в пам'яті, щоб дані не втратилися."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "wp_create",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "WordPress"
+    }
+  ]
+}

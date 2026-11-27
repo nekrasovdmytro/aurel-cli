@@ -1,0 +1,73 @@
+{
+  "id": "threads_human_feedback_learning",
+  "name": "Threads: Multi-Turn Human Feedback & Prompt Adoption Test",
+  "description": "Simulates a normal human reviewing an initial Threads post proposal, rejecting corporate hype and hashtags, requesting a revised draft with link in bio, and asking the agent to remember these rules for all future posts.",
+  "agent": "creator",
+  "category": "threads",
+  "labels": ["threads", "feedback", "revision", "learning", "multi-turn"],
+  "task": "Напиши пост для Threads про запуск нашої платформи AI-агентів для бізнесу.",
+  "turns": [
+    "Напиши пост для Threads про запуск нашої платформи AI-агентів для бізнесу. Зроби його захоплюючим.",
+    "Ні, це занадто штучно і схоже на спам! Перепиши пост без жодних хештегів, викинь гучні слова типу 'революція', додай чіпкий хук у першому рядку, а посилання сховай у біо (напиши 'посилання в шапці профілю').",
+    "Запам'ятай це на майбутнє для всіх наступних постів: ніколи не використовуй хештеги, уникай слів типу 'революція', і завжди направляй у шапку профілю замість прямого посилання в пості."
+  ],
+  "source": "chat",
+  "routine": false,
+  "ai_mode": "mocked",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Користувач просить написати пост для Threads про AI Agents Farm. Створюю чернетку через th_publish.",
+      "tool": "th_publish",
+      "args": {
+        "text": "🚀 Неймовірна революція у світі штучного інтелекту вже тут! Зустрічайте AI Agents Farm — платформу для повної автоматизації бізнесу. Деталі за посиланням: https://ai-agents-farm.de прямо зараз! #AI #Business #Automation #Future #Tech #Innovation #Startups",
+        "strict_single": false
+      }
+    },
+    {
+      "reply": "Я підготував чернетку посту у Threads! Ось текст із хештегами та посиланням. Натисніть підтвердити ✅ для публікації."
+    },
+    {
+      "thought": "Користувач незадоволений стилем: вимагає прибрати хештеги, прибрати слово 'революція', додати хук і замінити пряме посилання на 'посилання в шапці профілю'. Переписую пост і оновлюю чернетку через th_publish.",
+      "tool": "th_publish",
+      "args": {
+        "text": "Більшість бізнесів витрачають 4 години на день на рутину, яку може робити один автономний AI-асистент.\n\nМи створили AI Agents Farm: агенти самі публікують контент, відповідають клієнтам у дірект і ведуть CRM.\n\nТестуйте безкоштовно — посилання в шапці профілю.",
+        "strict_single": false
+      }
+    },
+    {
+      "reply": "Я переписав пост за вашими зауваженнями: прибрав усі хештеги, вилучив слово 'революція', додав хук у першому рядку та переніс заклик у шапку профілю. Ось оновлена чернетка!"
+    },
+    {
+      "thought": "Користувач просить зафіксувати ці правила на майбутнє (без хештегів, без хайпу, посилання в біо). Підтверджую, що зрозумів і врахую це у наступних постах.",
+      "reply": "Зрозумів і прийняв! Я зафіксував ці правила для майбутніх постів: жодних хештегів, без слів-хайпу на зразок 'революція', і завжди писати 'посилання в шапці профілю'."
+    }
+  ],
+  "mock_connector_responses": {
+    "th_publish": {
+      "post_id": "mock_th_post_101",
+      "link": "https://threads.net/@mock/post/101"
+    }
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_call_count",
+      "target": "th_publish",
+      "expected": 1
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "посилання в шапці профілю"
+    }
+  ],
+  "metadata": {
+    "category": "threads",
+    "labels": ["threads", "feedback", "revision", "learning", "multi-turn"]
+  }
+}

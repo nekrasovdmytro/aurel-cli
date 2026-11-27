@@ -1,0 +1,40 @@
+{
+  "id": "workflower_generates_in_one_call",
+  "name": "🔀 Workflow builder: ONE wf_generate call → checked (wrong argument fixed by the checker) + dry-tested draft",
+  "description": "Regression for the 2026-11-19 live session (20 steps of catalog searching, nothing built). The builder calls wf_generate once: the pipeline picks the tool, the writer guesses a wrong argument name, the checker's exact sentence makes the fix round repair it, the dry test passes, a DRAFT is saved. No catalog searching, nothing real, nothing approved.",
+  "agent": "workflower",
+  "category": "workflows",
+  "labels": ["workflows", "workflower", "regression", "conn:workflows", "wf_generate"],
+  "task": "When I send a word, find a Bible verse about it and message me the verse.",
+  "text": "When I send a word, find a Bible verse about it and message me the verse.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {"tool": "wf_generate", "args": {"description": "Input {word}. Find one Bible verse about the word (bible_search), message me the verse text and reference, finish with the reference."}},
+    {"tools": ["bible_search"]},
+    {"title": "Verse for a word", "description": "Input: {\"word\": \"...\"}", "input_example": {"word": "hope"},
+     "graph": {"start": "find", "nodes": {
+       "find": {"type": "tool", "title": "Find a verse", "tool": "bible_search", "args": {"q": "{{input.word}}", "limit": 1}, "save": "hit", "next": "tell"},
+       "tell": {"type": "notify", "title": "Message me", "text": "{{hit.0.text}} — {{hit.0.ref}}", "next": "done"},
+       "done": {"type": "end", "result": "{{hit.0.ref}}"}}}, "notes": "Sends one verse per word."},
+    {"title": "Verse for a word", "description": "Input: {\"word\": \"...\"}", "input_example": {"word": "hope"},
+     "graph": {"start": "find", "nodes": {
+       "find": {"type": "tool", "title": "Find a verse", "tool": "bible_search", "args": {"query": "{{input.word}}", "limit": 1}, "save": "hit", "next": "tell"},
+       "tell": {"type": "notify", "title": "Message me", "text": "{{hit.0.text}} — {{hit.0.ref}}", "next": "done"},
+       "done": {"type": "end", "result": "{{hit.0.ref}}"}}}, "notes": "Sends one verse per word."},
+    {"reply": "Draft «Verse for a word» is ready: 3 steps, no AI (free). Test with «hope» → Psalm 119:105 ✅. Open Workflows and tap Approve to use it for real."}
+  ],
+  "mock_connector_responses": {
+    "bible_search": [{"ref": "Psalm 119:105", "text": "Thy word is a lamp unto my feet"}]
+  },
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "tool_call_count", "target": "wf_generate", "expected": 1},
+    {"type": "tool_call_count", "target": "wf_catalog", "expected": 0},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM workflows WHERE created_via='agent' AND approved_sha IS NULL AND status='draft' AND active=1", "expected": 1},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM workflow_runs WHERE test=2 AND status='done'", "expected": 1},
+    {"type": "db_query", "target": "SELECT result FROM workflow_runs WHERE test=2 AND status='done' ORDER BY id DESC LIMIT 1", "expected": {"contains": "Psalm 119:105"}},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM workflow_runs WHERE test=0", "expected": 0},
+    {"type": "output_contains", "target": "output", "expected": "Approve"}
+  ]
+}

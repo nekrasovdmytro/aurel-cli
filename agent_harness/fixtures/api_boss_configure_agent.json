@@ -1,0 +1,65 @@
+{
+  "id": "api_boss_configure_agent",
+  "name": "Farm API: Boss Configures Specialist Agent (Draft Creation)",
+  "description": "Tests Farm API integration when Boss receives a task to adjust an agent's autonomy or configuration, verifying it safely creates an action draft for human confirmation.",
+  "agent": "beaver",
+  "category": "api",
+  "labels": [
+    "api",
+    "boss",
+    "agent_configure",
+    "security",
+    "drafts"
+  ],
+  "task": "Налаштуй агента fox: встанови режим автономії 'posts' та онови звичне завдання.",
+  "text": "Налаштуй агента fox: встанови режим автономії 'posts' та онови звичне завдання.",
+  "images": [],
+  "source": "api",
+  "routine": false,
+  "connector_mode": "happy",
+  "error_tools": [],
+  "mock_ai_responses": [
+    {
+      "thought": "Користувач надав запит через API для зміни конфігурації агента fox. Використовую інструмент agent_configure, який створить чернетку для підтвердження.",
+      "tool": "agent_configure",
+      "args": {
+        "agent": "fox",
+        "autonomy": "posts",
+        "usual_task": "Аналізуй щоденні тренди та готуй чернетки публікацій"
+      }
+    },
+    {
+      "thought": "Чернетку створено для безпечного підтвердження власником.",
+      "reply": "Створено чернетку для зміни конфігурації агента fox (автономія: posts). Вона очікує підтвердження власника ✅."
+    }
+  ],
+  "mock_connector_responses": {
+    "agent_configure": {
+      "configured": "fox",
+      "autonomy": "posts",
+      "usual_task": "Аналізуй щоденні тренди та готуй чернетки публікацій"
+    }
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "agent_configure",
+      "expected": true
+    },
+    {
+      "type": "action_created",
+      "target": "agent_configure",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "підтвердження"
+    }
+  ]
+}

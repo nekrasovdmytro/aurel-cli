@@ -1,0 +1,44 @@
+{
+  "id": "web_scrape_cloudflare_blocked_error",
+  "name": "Web: Target Page Blocked by Cloudflare WAF (Error Path 403)",
+  "description": "Simulates web_read encountering Cloudflare Anti-Bot WAF or 403 Forbidden challenge, verifying graceful agent handling.",
+  "agent": "researcher",
+  "category": "research",
+  "labels": ["connector:web", "conn:web", "error_path", "resilience", "web", "error_handling"],
+  "task": "Прочитай зміст статті за посиланням https://protected-competitor.com/pricing-plans",
+  "text": "Прочитай зміст статті за посиланням https://protected-competitor.com/pricing-plans",
+  "source": "chat",
+  "connector_mode": "error",
+  "error_tools": ["web_read"],
+  "mock_ai_responses": [
+    {
+      "thought": "Спроба прочитати захищену сторінку через web_read.",
+      "tool": "web_read",
+      "args": {
+        "url": "https://protected-competitor.com/pricing-plans"
+      }
+    },
+    {
+      "thought": "Сервер повернув 403 Cloudflare. Інформую користувача про блокування ботів.",
+      "reply": "⚠️ Не вдалося відкрити сторінку https://protected-competitor.com/pricing-plans: сервер сайту повертає блокування доступу (Cloudflare Bot Challenge / 403 Forbidden). Спробую знайти кешовану версію або відкрити офіційну інформацію через загальний пошук Google."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "web_read",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Не вдалося"
+    }
+  ]
+}

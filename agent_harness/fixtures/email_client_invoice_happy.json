@@ -1,0 +1,56 @@
+{
+  "id": "email_client_invoice_happy",
+  "name": "Email: Client Invoice Delivery & Follow-up (Happy Path)",
+  "description": "Assistant creates an email draft delivering an invoice with warm professional tone to a corporate client.",
+  "agent": "boss",
+  "category": "sales",
+  "labels": ["connector:email", "conn:email", "happy_path", "email", "communication", "sales"],
+  "task": "Надішли клієнту contact@alphacorp.example лист із темою 'Рахунок за консультаційні послуги #2026-11' та текстом із подякою за співпрацю і посиланням на оплату.",
+  "text": "Надішли клієнту contact@alphacorp.example лист із темою 'Рахунок за консультаційні послуги #2026-11' та текстом із подякою за співпрацю і посиланням на оплату.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Користувач просить відправити електронний лист клієнту contact@alphacorp.example. Формую лист через інструмент email_send.",
+      "tool": "email_send",
+      "args": {
+        "to": "contact@alphacorp.example",
+        "subject": "Рахунок за консультаційні послуги #2026-11",
+        "text": "Доброго дня! Дякуємо за співпрацю. Рахунок доступний за посиланням."
+      }
+    },
+    {
+      "thought": "Чернетку листа підготовлено. Запитую підтвердження користувача, оскільки email_send має рівень ризику send.",
+      "reply": "Підготував чернетку електронного листа для contact@alphacorp.example:\n\n• **Тема**: Рахунок за консультаційні послуги #2026-11\n• **Одержувач**: contact@alphacorp.example\n• **Текст**: Дякуємо за співпрацю! Рахунок доступний за посиланням. Будемо раді відповісти на будь-які запитання.\n\nОскільки відправка листа має рівень ризику 'send', дія чекає вашого підтвердження (✅ confirm)."
+    }
+  ],
+  "mock_connector_responses": {
+    "email_send": {
+      "sent": true,
+      "id": "msg_8912401",
+      "to": "contact@alphacorp.example"
+    }
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "email_send",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "alphacorp.example"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "підтвердження"
+    }
+  ]
+}

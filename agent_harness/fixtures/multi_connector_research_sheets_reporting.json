@@ -1,0 +1,58 @@
+{
+  "id": "multi_connector_research_sheets_reporting",
+  "name": "Market Intelligence: Web Search + Google Sheets Logging + Telegram Alert",
+  "description": "Researcher gathers market competitor price data via Web search, logs records into Google Sheets table, and notifies owner on Telegram.",
+  "agent": "boss",
+  "category": "research",
+  "labels": ["multi_connector", "multi-connector", "connector:web", "conn:web", "connector:google", "conn:google", "connector:telegram", "conn:telegram", "happy_path", "research", "sheets"],
+  "task": "Знайди в інтернеті актуальні тарифи на німецькому ринку для AI-ботів підтримки, збережи порівняльну таблицю в Google Sheets і надішли звіт у Telegram.",
+  "text": "Знайди в інтернеті актуальні тарифи на німецькому ринку для AI-ботів підтримки, збережи порівняльну таблицю в Google Sheets і надішли звіт у Telegram.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Шукаю актуальні ціни через web_search.",
+      "tool": "web_search",
+      "args": { "query": "AI support bot pricing Germany 2026 SaaS" }
+    },
+    {
+      "thought": "Записую структуровані результати в Google Sheets через sheets_append.",
+      "tool": "sheets_append",
+      "args": {
+        "sheet_id": "market_rates_2026",
+        "rows": [
+          ["Платформа", "Базовий тариф", "Enterprise"],
+          ["Competitor A", "€89/міс", "€499/міс"],
+          ["AI Agents Farm", "€49/міс", "€299/міс"]
+        ]
+      }
+    },
+    {
+      "thought": "Надсилаю короткий дайджест власнику в Telegram через tg_post.",
+      "tool": "tg_post",
+      "args": {
+        "chat": "@owner_private",
+        "text": "📊 Дослідження ринку завершено: середній чек у Німеччині складає €89-€499. Дані збережено в Google Sheets."
+      }
+    },
+    {
+      "thought": "Формую фінальну відповідь.",
+      "reply": "📈 Дослідження завершено:\n• **Web Search**: Зібрано тарифи конкурентів у Німеччині\n• **Google Sheets**: Таблицю оновлено (3 рядки)\n• **Telegram**: Звіт надіслано власнику"
+    }
+  ],
+  "mock_connector_responses": {
+    "web_search": [
+      { "title": "German AI Bot Pricing 2026", "snippet": "Average plans range between 89€ and 499€ per month." }
+    ],
+    "sheets_append": { "ok": true, "rows_appended": 3 },
+    "tg_post": { "message_id": 9124, "chat": "@owner_private", "ok": true }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "web_search", "expected": true },
+    { "type": "tool_called", "target": "sheets_append", "expected": true },
+    { "type": "tool_called", "target": "tg_post", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "Google Sheets" },
+    { "type": "output_contains", "target": "output", "expected": "Telegram" }
+  ]
+}

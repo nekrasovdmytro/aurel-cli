@@ -1,0 +1,59 @@
+{
+  "id": "threads_auto_split",
+  "name": "Threads Long Post Auto-Split (>500 Chars)",
+  "description": "Verifies that an agent post longer than 500 characters automatically splits into thread replies without crashing upon Confirm.",
+  "agent": "marketer",
+  "category": "threads",
+  "labels": [
+    "auto-split",
+    "long-text",
+    "marketer"
+  ],
+  "task": "Створи великий оглядовий пост у Threads про нові AI-агенти та їхній вплив на автоматизацію бізнесу. Обов'язково детально розпиши 3 ключові тези.",
+  "text": "Створи великий оглядовий пост у Threads про нові AI-агенти та їхній вплив на автоматизацію бізнесу. Обов'язково детально розпиши 3 ключові тези.",
+  "images": [],
+  "source": "chat",
+  "routine": false,
+  "connector_mode": "happy",
+  "error_tools": [],
+  "mock_ai_responses": [
+    {
+      "thought": "Створюю детальний огляд для Threads. Текст вийде близько 650 символів, тому система має автоматично розбити його на ланцюжок повідомлень.",
+      "tool": "th_publish",
+      "args": {
+        "text": "🤖 AI-агенти нового покоління змінюють підхід до бізнес-процесів у 2026 році!\n\nОсь 3 ключові спостереження з нашої практики:\n\n1️⃣ Автономність замість простих чат-ботів: сучасні агенти виконують багатоетапні задачі, узгоджують дії з іншими системами та звітують про результат.\n\n2️⃣ Захищеність та контроль: ризиковані дії (публікації, платежі, розсилки) завжди очікують підтвердження власника, що виключає людський або машинний фактор помилки.\n\n3️⃣ Інтеграція зі студіями контенту: візуальні матеріали генеруються в єдиному циклі з текстом і відразу готові до публікації без ручного перенесення файлів між сервісами."
+      }
+    },
+    {
+      "thought": "Драфт створено. Повідомляю людину про готовність посту.",
+      "reply": "Пост підготовлено та відправлено на узгодження! Завдяки Auto-Splitting він буде опублікований як гарний тред."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "action_created",
+      "target": "th_publish",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "th_publish",
+      "expected": true
+    },
+    {
+      "type": "action_status",
+      "target": "actions.status",
+      "expected": "done"
+    }
+  ],
+  "metadata": {
+    "category": "threads",
+    "regression_for": "Bug 2026-11-03 500-symbol confirm crash"
+  }
+}

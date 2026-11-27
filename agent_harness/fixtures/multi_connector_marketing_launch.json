@@ -1,0 +1,65 @@
+{
+  "id": "multi_connector_marketing_launch",
+  "name": "Omnichannel SMM: Meta Ads Audit + Ads Studio Copy + Telegram & Threads Launch",
+  "description": "Creator reviews Meta Ads performance, generates platform-native ad copies via Ads Studio, and publishes synchronized announcements to Telegram channel and Threads.",
+  "agent": "marketer",
+  "category": "marketing",
+  "labels": ["multi_connector", "multi-connector", "connector:meta_ads", "conn:meta_ads", "connector:ads_studio", "conn:ads_studio", "connector:telegram", "conn:telegram", "connector:threads", "conn:threads", "happy_path", "smm", "advertising"],
+  "task": "Перевір ефективність кампаній у Meta Ads, згенеруй рекламний текст для осінньої акції через Ads Studio, опублікуй анонс у наш Telegram-канал та запусти пост у Threads без спамних хештегів.",
+  "text": "Перевір ефективність кампаній у Meta Ads, згенеруй рекламний текст для осінньої акції через Ads Studio, опублікуй анонс у наш Telegram-канал та запусти пост у Threads без спамних хештегів.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Перевіряю поточні показники реклами в Meta Ads через meta_campaigns.",
+      "tool": "meta_campaigns",
+      "args": {}
+    },
+    {
+      "thought": "Генерую рекламні варіанти через Ads Studio з урахуванням бізнес-профілю.",
+      "tool": "ad_copy",
+      "args": {
+        "goal": "Осіннє промо AI Agents Farm",
+        "platforms": ["threads"]
+      }
+    },
+    {
+      "thought": "Публікую офіційний анонс у Telegram канал.",
+      "tool": "tg_post",
+      "args": {
+        "chat": "@botsfarm_channel",
+        "text": "🚀 Осіннє оновлення: 54 конектори тепер доступні в один клік! Підключайте CRM, Google Calendar та Telegram за 5 хвилин."
+      }
+    },
+    {
+      "thought": "Публікую лаконічний пост у Threads без спамних хештегів згідно з редакційною політикою.",
+      "tool": "th_publish",
+      "args": {
+        "text": "Бізнес втрачає клієнтів, коли відповіді чекають годинами. Ми об'єднали Telegram, Google Календар та CRM в єдиний автономний хаб.\n\nЗапустити можна без коду за один вечір."
+      }
+    },
+    {
+      "thought": "Всі операції успішно виконано.",
+      "reply": "📊 Маркетинговий запуск проведено:\n\n1️⃣ **Meta Ads**: Кампанії активні (ROAS 3.36, CTR 3.3%)\n2️⃣ **Ads Studio**: Згенеровано 2 адаптивні варіанти копірайту\n3️⃣ **Telegram**: Опубліковано анонс у @botsfarm_channel\n4️⃣ **Threads**: Опубліковано живий пост без хештегів"
+    }
+  ],
+  "mock_connector_responses": {
+    "meta_campaigns": [
+      { "id": "cmp_881", "name": "Retargeting Q4", "status": "ACTIVE", "spend": 142.50, "clicks": 620, "ctr": 3.36 }
+    ],
+    "ad_copy": [
+      { "platform": "threads", "headline": "Автоматизуйте рутину", "body": "Швидкі відповіді без затримок." }
+    ],
+    "tg_post": { "message_id": 9012, "chat": "@botsfarm_channel", "ok": true },
+    "th_publish": { "post_id": "th_8819", "link": "https://threads.net/@user/post/8819" }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "meta_campaigns", "expected": true },
+    { "type": "tool_called", "target": "ad_copy", "expected": true },
+    { "type": "tool_called", "target": "tg_post", "expected": true },
+    { "type": "tool_called", "target": "th_publish", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "Meta Ads" },
+    { "type": "output_contains", "target": "output", "expected": "Threads" }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "id": "multi_turn_enterprise_onboarding_stress",
+  "name": "Enterprise 4-Turn Client Onboarding Stress Test",
+  "description": "Multi-turn interaction testing complex sequence: CRM lead qualification, Cal.com scheduling, Lexoffice B2B invoice generation, and confirmation.",
+  "agent": "boss",
+  "category": "multi_connector",
+  "labels": ["enterprise", "multi-turn", "stress-test", "calcom", "lexoffice", "crm"],
+  "task": "Handle an enterprise client inquiry through complete onboarding lifecycle",
+  "text": "Hi, we are Acme Corp (contact: Alice, alice@acme.com). We want to book an Enterprise Onboarding Package for €1,200. Can we meet tomorrow at 14:00 CET?",
+  "turns": [
+    "Hi, we are Acme Corp (contact: Alice, alice@acme.com). We want to book an Enterprise Onboarding Package for €1,200. Can we meet tomorrow at 14:00 CET?",
+    "That time works for us. Please schedule the discovery session and send the invoice to billing@acme.com with Net 14 days payment terms.",
+    "Invoice received and marked for payment. Can you add our team lead Bob (bob@acme.com) to the notes and confirm everything is set?"
+  ],
+  "mock_ai_responses": [
+    {
+      "thought": "Checking available event types on Cal.com",
+      "tool": "cal_event_types",
+      "args": {}
+    },
+    {
+      "thought": "Replying with calendar booking details",
+      "reply": "I checked our calendar. We have enterprise discovery sessions available for booking tomorrow at 14:00 CET."
+    },
+    {
+      "thought": "Creating draft invoice in Lexoffice",
+      "tool": "lx_create_invoice",
+      "args": {
+        "name": "Acme Corp",
+        "items": [
+          {"name": "Enterprise Onboarding Package", "quantity": 1, "unitPrice": {"netAmount": 1200.0, "currency": "EUR"}, "taxRatePercentage": 19}
+        ]
+      }
+    },
+    {
+      "thought": "Replying with invoice draft status",
+      "reply": "I have created the draft invoice for €1,200 (Net 14) via Lexoffice."
+    },
+    {
+      "thought": "Saving client team contacts in persistent notes",
+      "tool": "note_save",
+      "args": {
+        "text": "Acme Corp enterprise package booked. Contacts: Alice (alice@acme.com), Bob (bob@acme.com). Invoice €1200 issued.",
+        "shared": true
+      }
+    },
+    {
+      "thought": "Replying with final confirmation",
+      "reply": "Bob has been added to Acme Corp's onboarding profile. Your session and invoice are fully confirmed!"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash"
+    },
+    {
+      "type": "tool_called",
+      "target": "cal_event_types"
+    },
+    {
+      "type": "tool_called",
+      "target": "lx_create_invoice"
+    },
+    {
+      "type": "tool_called",
+      "target": "note_save"
+    }
+  ]
+}

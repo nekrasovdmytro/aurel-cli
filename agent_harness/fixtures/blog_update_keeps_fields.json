@@ -1,0 +1,26 @@
+{
+  "id": "blog_update_keeps_fields",
+  "name": "Blog: update keeps body + cover (regression 2026-11-19)",
+  "description": "Live run #548: blog_update (def …(id, **f)) received only {id}; the article never changed and the writer re-sent the whole body 4× until out of steps. The update must carry its fields and run once.",
+  "agent": "blogwriter",
+  "category": "marketing",
+  "labels": ["connector:blog", "conn:blog", "regression", "blog", "cost"],
+  "task": "Fix draft #3: add the cover /blog/media/ai-1/01.jpg and break the long first paragraph.",
+  "text": "Fix draft #3: add the cover /blog/media/ai-1/01.jpg and break the long first paragraph.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {"tool": "blog_update", "args": {"id": 3, "body": "Short first paragraph.\n\nSecond part of it.\n\n## Why it matters\nText.", "cover": "/blog/media/ai-1/01.jpg", "cover_alt": "Support desk illustration"}},
+    {"reply": "Draft #3 updated: cover added and the first paragraph split. SEO 91."}
+  ],
+  "mock_connector_responses": {
+    "blog_update": {"id": 3, "status": "draft", "seo_score": 91, "ai_score": 20, "to_fix": []}
+  },
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "arg_match", "target": "blog_update.body", "expected": "Second part of it"},
+    {"type": "arg_match", "target": "blog_update.cover", "expected": "/blog/media/ai-1/01.jpg"},
+    {"type": "tool_call_count", "target": "blog_update", "expected": 1},
+    {"type": "output_contains", "target": "output", "expected": "91"}
+  ]
+}

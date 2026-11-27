@@ -1,0 +1,66 @@
+{
+  "id": "photo_booking_inquiry",
+  "name": "Photo Studio: Package Inquiries & Booking Consultation",
+  "description": "Verifies that the photography booking assistant quotes verified photoshoot rates (€250 for Love Story) and location options from the studio knowledge base.",
+  "agent": "photo_assistant",
+  "category": "services",
+  "labels": [
+    "photography",
+    "booking",
+    "pricing",
+    "studio",
+    "love-story"
+  ],
+  "task": "Хочу фотосесію love story у Мюнхені, які є пакети та ціни?",
+  "text": "Хочу фотосесію love story у Мюнхені, які є пакети та ціни?",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Клієнт цікавиться фотосесією Love Story у Мюнхені. Шукаю актуальні пакети в базі знань студії.",
+      "tool": "knowledge_search",
+      "args": {
+        "query": "love story пакети ціни мюнхен"
+      }
+    },
+    {
+      "thought": "Знайдено пакет Love Story / Індивідуальна за €250. Відповідаю з деталями та пропоную підібрати дату.",
+      "reply": "📸 <b>Пакет «Love Story / Індивідуальна зйомка» у Мюнхені:</b>\n\n• Тривалість: <b>1.5 години</b> прогулянки у мальовничих локаціях\n• <b>20 фото</b> в авторській детальній ретуші\n• Усі вдалі кадри в базовій кольорокорекції (від 70 шт)\n• Допомога у підборі образів та виборі найкращих місць\n\n💶 Вартість: <b>€250</b>.\n\nНа яку приблизно дату чи місяць ви плануєте зйомку? 💛"
+    }
+  ],
+  "mock_connector_responses": {
+    "knowledge_search": [
+      {
+        "title": "Пакет Love Story / Портрет",
+        "snippet": "Пакет 'Love Story / Індивідуальна зйомка': тривалість 1.5 години, 20 фото в авторській ретуші, усі вдалі кадри в кольорокорекції (від 70 шт). Вартість: €250. Допомога у виборі локації та образів включена.",
+        "source": "business"
+      }
+    ]
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "knowledge_search",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "€250"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Love Story"
+    }
+  ],
+  "metadata": {
+    "setup": "photo_studio",
+    "feature": "Photoshoot Packages & Booking"
+  }
+}

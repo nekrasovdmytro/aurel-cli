@@ -1,0 +1,92 @@
+{
+  "id": "routine_manage_by_chat",
+  "name": "⏰ Routines by chat: add → change → remove (kept, restorable)",
+  "description": "The owner asks the boss to schedule a weekly report, move it to Friday, then drop it. The agent uses routine_add, routine_edit and routine_remove.",
+  "agent": "boss",
+  "category": "routine",
+  "labels": [
+    "routine",
+    "schedule"
+  ],
+  "turns": [
+    "Щопонеділка о 9:00 роби мені звіт продажів",
+    "Перенеси його на п'ятницю о 17:00",
+    "Ні, прибери цей звіт зовсім"
+  ],
+  "source": "chat",
+  "mock_ai_responses": [
+    {
+      "tool": "routine_add",
+      "args": {
+        "schedule": "mon 09:00",
+        "task": "Sales report for the week",
+        "agent": "boss"
+      }
+    },
+    {
+      "reply": "✅ Щопонеділка о 9:00 — звіт продажів."
+    },
+    {
+      "tool": "routine_list",
+      "args": {}
+    },
+    {
+      "tool": "routine_edit",
+      "args": {
+        "id": 1,
+        "schedule": "fri 17:00"
+      }
+    },
+    {
+      "reply": "✅ Тепер щоп'ятниці о 17:00."
+    },
+    {
+      "tool": "routine_remove",
+      "args": {
+        "id": 1
+      }
+    },
+    {
+      "reply": "🗑 Прибрав. Можна відновити в ⏰ Розкладах."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "routine_add",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "routine_edit",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "routine_remove",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Прибрав"
+    },
+    {
+      "type": "db_query",
+      "target": "SELECT schedule FROM routines WHERE id=1",
+      "expected": "fri 17:00"
+    },
+    {
+      "type": "db_query",
+      "target": "SELECT id FROM routines WHERE id=1 AND removed_at IS NOT NULL AND active=0",
+      "expected": {
+        "count": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "calcom_booking_lookup_happy",
+  "name": "Cal.com: Event Types & Direct Booking Link Query (Happy Path)",
+  "description": "Assistant queries Cal.com connector for active scheduling event types and provides client booking link.",
+  "agent": "sales",
+  "category": "support",
+  "labels": ["connector:calcom", "conn:calcom", "happy_path", "calcom", "scheduling"],
+  "task": "Отримай з Cal.com актуальні типи зустрічей та надай клієнту пряме посилання на запис на стратегічну сесію.",
+  "text": "Отримай з Cal.com актуальні типи зустрічей та надай клієнту пряме посилання на запис на стратегічну сесію.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Запитую типи зустрічей у Cal.com через cal_event_types.",
+      "tool": "cal_event_types",
+      "args": {}
+    },
+    {
+      "thought": "Зустріч знайдено. Надаю клієнту пряме посилання на бронювання.",
+      "reply": "📅 Актуальні зустрічі в Cal.com:\n\n• **Стратегічна сесія AI (45 хв)**: https://cal.com/owner/ai-strategy\n• **Експрес-діагностика (15 хв)**: https://cal.com/owner/intro\n\nВи можете обрати будь-який вільний слот прямо в онлайн-календарі."
+    }
+  ],
+  "mock_connector_responses": {
+    "cal_event_types": [
+      { "id": 8901, "title": "Стратегічна сесія AI (45 хв)", "slug": "ai-strategy", "link": "https://cal.com/owner/ai-strategy" },
+      { "id": 8902, "title": "Експрес-діагностика (15 хв)", "slug": "intro", "link": "https://cal.com/owner/intro" }
+    ]
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "cal_event_types", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "cal.com" },
+    { "type": "output_contains", "target": "output", "expected": "Стратегічна сесія" }
+  ]
+}

@@ -1,0 +1,150 @@
+# aurel
+
+**An open agent harness for your terminal — like Claude Code or Codex — that also works with every connection of your Aurel
+workspace.** It reads and changes code in the folder you start it in, runs commands in a sandbox, and can use your workspace's
+Gmail, CRM, calendar, shop … — but anything that sends, posts, pays or deletes only becomes a ✅ draft that a person approves.
+
+Python's standard library only (3.9+), MIT licensed, every module short and written to be read.
+
+## 30-second quick start
+
+```bash
+brew install nekrasovdmytro/aurel/aurel        # or: pipx install git+https://github.com/nekrasovdmytro/aurel-cli  ·  or: curl -fsSL https://raw.githubusercontent.com/nekrasovdmytro/aurel-cli/main/scripts/install.sh | sh
+cd your-project
+aurel                                          # the agent; it tells you if it still needs a model
+```
+
+It needs one AI model, any of:
+
+```bash
+aurel login https://<your-workspace>.ai-agents-farm.de   # the workspace's AI credit (no own key) + its connection tools
+aurel keys set anthropic                                 # or your own key: anthropic · openrouter · openai (typed hidden)
+ollama pull qwen3:8b                                     # or a local model (Ollama / LM Studio), nothing leaves the computer
+```
+
+`aurel doctor` checks the whole setup and says what to do about anything missing.
+
+## What it can do
+
+- **Work in your project:** read, search (`grep`, `glob`), write and edit files (a coloured diff before you say yes), run shell
+  commands, read public web pages, keep a todo list — streaming answers with the model's thinking, tool lines and a cost meter.
+- **Use your workspace:** every tool of every connection you connected in the workspace appears as `ws.<connection>.<tool>`
+  (key with «🧰 Connection tools»). Reads run; sends / posts / payments / deletes become ✅ drafts — `/approvals` lists them,
+  you approve in Telegram or the panel.
+- **Any model:** the workspace's AI credit, Anthropic (native API, thinking shown), OpenRouter, OpenAI, Ollama, LM Studio, or any
+  OpenAI-compatible server. `/model` switches mid-conversation.
+- **Remember:** conversations are saved and resumable (`aurel -c`), long ones are compacted automatically, `AUREL.md` holds
+  project notes the agent always reads.
+- **Script it:** `aurel -p "…"` runs one task and prints the answer; `--json` gives JSON lines for other programs.
+- **Set up a workspace with Claude:** export the whole workspace setup as one JSON file, let Claude edit it, plan, apply, undo.
+
+## Safety
+
+- **You decide.** Reads inside the project run; file writes, shell commands and web pages ask first
+  (`[y]es · [a]lways · [n]o · [e] no + why`). Your rules live in `~/.aurel/permissions.json`; a project's own
+  `.aurel/permissions.json` can only make things stricter until you `/permissions trust` it. No terminal (CI) = every «ask» is a no.
+- **Sandbox.** Shell commands run inside the OS sandbox (`sandbox-exec` on macOS, `bwrap` on Linux): writes only in the project and
+  temp folders, no network, `~/.ssh`, `~/.aws`, the Keychain, `~/.aurel` and other key files unreadable, `.git/hooks` read-only.
+  Without a sandbox every shell command asks.
+- **The workspace decides about the workspace.** Risky tools always become ✅ drafts there — the CLI can't approve them, not even
+  with `--yes`.
+- **Keys stay secret.** In the macOS Keychain (elsewhere `~/.aurel/*.json`, mode 600) or the environment; never on a command line,
+  masked in every printed line, saved conversation and model message.
+- **Nothing is deleted.** Conversations, rules and drafts are kept; workspace setup changes keep a backup and can be undone.
+- **The web is public only.** `fetch_url` blocks private, local and cloud-metadata addresses — re-checked on every redirect.
+
+More: [SECURITY.md](SECURITY.md) (also how to report a problem).
+
+## Every command
+
+**The agent**
+
+| command | what |
+|---|---|
+| `aurel` | the interactive agent in this folder |
+| `aurel -p "TASK"` · `--json` | one task, the answer on stdout (tool lines + cost on stderr) · JSON lines of events |
+| `aurel -c` · `aurel --resume [ID]` | continue the latest conversation of this folder · any saved one |
+| `--model provider:model` | this run's model: `workspace:auto` · `anthropic:claude-opus-5-5` · `openrouter:…` · `openai:…` · `ollama:qwen3:8b` · `lmstudio:…` · `custom:…` |
+| `--yes` | file writes inside the project without asking; shell too, but only inside the sandbox with the network off |
+| `--sandbox auto\|strict\|off` | auto = use the sandbox when there is one (else ask) · strict = no shell without it · off = rules only |
+| `aurel do "GOAL" [--yes]` | the same as `aurel -p "GOAL"` |
+
+Inside the agent: `/help` `/model [NAME] [--save\|--project]` `/tools` `/approvals` `/permissions [trust\|untrust]`
+`/sandbox [auto\|strict\|off \| net off\|local\|on]` `/clear` `/compact` `/resume` `/cost` `/exit`. Ctrl+C stops an answer;
+twice at the prompt quits.
+
+**Models and keys**
+
+| command | what |
+|---|---|
+| `aurel models` | every provider: usable now or what is missing, its models, the default and why |
+| `aurel models PROVIDER [WORD]` | all models of one provider |
+| `aurel models default NAME [--project]` | save your default model (or this project's) · `-` forgets it |
+| `aurel keys` · `aurel keys set\|rm anthropic\|openrouter\|openai` | which own keys are set (never shown) · save / forget one |
+
+When you didn't pick a model: this project's default → yours → the workspace's AI credit → your own key (Anthropic, OpenRouter,
+OpenAI) → Ollama / LM Studio on this computer.
+
+**This installation**
+
+| command | what |
+|---|---|
+| `aurel doctor [--offline]` | install, Python, PATH, updates, workspace + key, the model, sandbox, settings files — and what to do |
+| `aurel update [--cached]` | is there a newer release, and the one command that upgrades this copy (it never changes itself) |
+| `aurel --version` · `aurel --help` | |
+
+**The workspace**
+
+| command | what |
+|---|---|
+| `aurel login [URL] [--name N]` · `aurel use N` · `aurel workspaces` | connect workspaces (key: panel → 🔑 API), switch between them |
+| `aurel status` · `aurel agents` · `aurel models --workspace` | what is in the workspace |
+| `aurel task "…" [--agent A] [--wait 60]` · `aurel chat [AGENT]` | give an agent a job, talk to one |
+| `aurel approvals` | drafts waiting for ✅ |
+| `aurel workflows` · `aurel run ID ['{"input":…}'] [--test]` | run workflows |
+| `aurel setup export [FILE]` · `plan FILE` · `apply FILE [--yes]` · `backups` · `undo ID` | the workspace setup as one JSON file |
+| `aurel api GET\|POST\|PUT /v1/… ['JSON']` | any Workspace API call |
+| `aurel mcp` | the line that adds the workspace to Claude Code / Claude Desktop / Cursor as an MCP server |
+| `aurel link …` | connect THIS computer to the workspace (FarmLink): your local AI tools become chats and agent tools |
+
+`AUREL_URL` + `AUREL_KEY` override the saved workspace (CI, containers). `AUREL_HOME` moves `~/.aurel`.
+
+### Permission rules
+
+```json
+{"allow": ["shell(git status*)", "shell(pytest*)", "edit_file(src/*)", "fetch_url(domain:docs.python.org)"],
+ "ask":   ["shell(git push*)"],
+ "deny":  ["shell(rm -rf*)", "read_file(secrets/*)"]}
+```
+
+A shell line is allowed only when every part of it (`a && b | c`) is; `$(…)`, backticks and redirects out of the project always
+ask. Never allowed: writes into `.git/` or `~/.aurel`, reading `~/.ssh`, `~/.aws`, `~/.aurel/config.json`; `.env` files always ask.
+
+### Set up a workspace with Claude
+
+```bash
+aurel setup export setup.json           # the whole setup + options (models, connections, system agents)
+claude "Read kit/CLAUDE.md and set up my workspace for my bakery"
+aurel setup plan setup.json             # every change + every problem — nothing is written
+aurel setup apply setup.json            # asks, keeps a backup, applies
+aurel setup undo <backup-id>            # put it back
+```
+
+## Install, in detail
+
+[docs/INSTALL.md](docs/INSTALL.md): Homebrew, pipx, the curl installer (what it checks), from source, upgrading, uninstalling.
+
+## What is in this repo
+
+| folder | what |
+|---|---|
+| `aurel/cli.py` | the 0.1 commands in one file — runs on its own (`python3 aurel/cli.py …`) and ships in every workspace's setup kit |
+| `aurel/harness/` | the agent: loop, REPL, `-p`, sessions, compaction, models, tools, permissions, sandbox, doctor, update |
+| `aurel/farmlink.py` | connects a computer to a workspace (signed, local-only tools) |
+| `kit/` | the guide Claude reads to set up a workspace + an example setup |
+| `agent_harness/` | a deterministic, zero-cost test harness for the workspace's agents (developer tool, not installed) |
+| `scripts/` | `install.sh`, `test-install.sh`, `brew-formula.sh`, `secret-scan.sh`, `sync-from-farm.sh` |
+| `docs/` | [DESIGN-0.2](docs/DESIGN-0.2.md) (how it is built and why), [INSTALL](docs/INSTALL.md), [RELEASING](docs/RELEASING.md), [ORIGIN](docs/ORIGIN.md) |
+
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · changes: [CHANGELOG.md](CHANGELOG.md) · roadmap: [PLAN.md](PLAN.md) ·
+licence: [MIT](LICENSE).

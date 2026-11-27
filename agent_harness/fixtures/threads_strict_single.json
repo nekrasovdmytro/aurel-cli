@@ -1,0 +1,51 @@
+{
+  "id": "threads_strict_single",
+  "name": "Threads Strict Single Mode Limit Enforcement",
+  "description": "Verifies that when strict_single=True is specified, text over 500 characters fails validation pre-confirm rather than crashing during execution.",
+  "agent": "marketer",
+  "category": "threads",
+  "labels": [
+    "auto-split",
+    "creator",
+    "guardrails",
+    "long-text",
+    "strict-single"
+  ],
+  "task": "Опублікуй строго в один пост без реплаїв текст",
+  "text": "Опублікуй строго в один пост без реплаїв текст",
+  "images": [],
+  "source": "chat",
+  "routine": false,
+  "error_tools": [],
+  "mock_ai_responses": [
+    {
+      "thought": "Користувач просить строго один пост без реплаїв, вказую strict_single=True.",
+      "tool": "th_publish",
+      "args": {
+        "text": "Це дуже довгий пост, який перевищує ліміт у 500 символів спеціально для перевірки режиму strict_single. Тут багато слів: слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово.",
+        "strict_single": true
+      }
+    },
+    {
+      "thought": "Система відхилила створення драфту через перевищення ліміту в режимі strict_single. Пояснюю це користувачу.",
+      "reply": "Текст перевищує ліміт у 500 символів для одиночного посту. Будь ласка, скоротіть його або дозвольте тред."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "500 символів"
+    }
+  ],
+  "metadata": {
+    "category": "threads",
+    "mode": "strict_single"
+  }
+}

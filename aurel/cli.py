@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""aurel — control your Aurel workspace (AI Agents Farm) from the terminal, from Claude Code or from any agent harness.
+
+One file, Python 3.8+, no packages. Keys never go into shell history: `aurel login` asks for them hidden and keeps them in the
+macOS Keychain (elsewhere: ~/.aurel/config.json, mode 600).
+
+  aurel login [URL] [--name NAME]     connect a workspace (key: panel → API → new key, access «manage» to change the setup)
+  aurel use NAME · aurel workspaces   switch between connected workspaces
+  aurel status                        the workspace, the key, agents, connections
+  aurel setup export [FILE]           the whole setup as JSON (business, models, agents, access, hand-offs, routines) + options
+  aurel setup plan FILE               what would change + problems — nothing is written
+  aurel setup apply FILE [--yes]      plan → ask → apply (a backup is kept) · aurel setup undo ID · aurel setup backups
+  aurel agents · aurel models         lists
+  aurel task "TEXT" [--agent A] [--wait 60]     give an agent a job
+  aurel chat [AGENT]                  talk to an agent (empty line = quit)
+  aurel approvals                     drafts waiting for ✅ (approve them in the chat app or Telegram)
+  aurel workflows · aurel run ID ['{"input":…}'] [--test]
+  aurel api GET|POST|PUT PATH ['JSON']  any Workspace API call (/v1/…)
+  aurel mcp                           how to add this workspace as an MCP server to Claude Code / Claude Desktop
+  aurel do "GOAL" [--yes]             a small local agent: uses your AI key (OPENROUTER_API_KEY / OPENAI_API_KEY / Ollama),
+                                      can call the workspace API, read files and — after you say yes — write files and run commands
+                                      (--yes skips the question only for setup apply and file writes inside this folder;
+                                      shell commands and writes anywhere else always ask)
+Env: AUREL_URL + AUREL_KEY override the saved workspace (CI, containers).
+"""
+from __future__ import annotations
+
+import getpass
+import json
+import os
+import platform
+import shlex
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+VERSION = "0.2.0"
+HOME = Path(os.environ.get("AUREL_HOME") or Path.home() / ".aurel")
+CFG = HOME / "config.json"
+MAC = platform.system() == "Darwin"
+
+
+# ───────────────────────────── config + keys ─────────────────────────────
+
+def cfg() -> dict:
+    try:
+        return json.loads(CFG.read_text())
+    except Exception:
+        return {"current": "", "workspaces": {}}
+
+
+def save_cfg(c: dict) -> None:
+    HOME.mkdir(mode=0o700, exist_ok=True)
+    CFG.write_text(json.dumps(c, indent=1))
+    os.chmod(CFG, 0o600)
+
+
+def key_set(name: str, key: str) -> None:
+    if MAC:
+        subprocess.run(["security", "add-generic-password", "-U", "-s", f"aurel-{name}", "-a", "aurel", "-w", key], check=True, capture_output=True)
+        return
+    c = cfg()
+    c["workspaces"].setdefault(name, {})["key"] = key
+    save_cfg(c)
+
+
+def key_get(name: str) -> str:
+    if MAC:
+        r = subprocess.run(["security", "find-generic-password", "-s", f"aurel-{name}", "-w"], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    return (cfg()["workspaces"].get(name) or {}).get("key", "")
+
+
+def current() -> tuple:
+    if os.environ.get("AUREL_URL") and os.environ.get("AUREL_KEY"):
+        return os.environ["AUREL_URL"].rstrip("/"), os.environ["AUREL_KEY"], "env"
+    c = cfg()
+    n = c.get("current") or ""
+    w = c["workspaces"].get(n)
+    if not w:
+        die("No workspace yet. Run: aurel login https://<your-workspace>.ai-agents-farm.de")
+    k = key_get(n)
+    if not k:
+        die(f"No key for «{n}». Run: aurel login {w['url']} --name {n}")
+    return w["url"], k, n
+
+
+def die(msg: str, code: int = 1) -> None:
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+# ───────────────────────────── HTTP ─────────────────────────────
+
+class ApiError(Exception):
+    def __init__(self, status: int, detail):
+        super().__init__(f"{status}: {detail}")
+        self.status, self.detail = status, detail
+
+
+def call(method: str, path: str, body=None, timeout: int = 120, url: str = "", key: str = ""):
+    if not url:
+        url, key, _ = current()
+    data = json.dumps(body).encode() if body is not None else None
+    for attempt in range(4):                       # 429 / 502-504 → wait and try again; anything else is reported as is
+        req = urllib.request.Request(url + path, method=method, data=data, headers={
+            "Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": f"aurel-cli/{VERSION}"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read()
+                ct = r.headers.get("content-type", "")
+                return json.loads(raw or b"{}") if "json" in ct else raw.decode(errors="replace")
+        except urllib.error.HTTPError as e:
+            txt = e.read().decode(errors="replace")
+            try:
+                detail = json.loads(txt).get("detail", txt)
+            except Exception:
+                detail = txt[:800]
+            if e.code in (429, 502, 503, 504) and attempt < 3 and method == "GET" or e.code == 429 and attempt < 3:
+                time.sleep(2 ** attempt * 2)
+                continue
+            raise ApiError(e.code, detail)
+        except urllib.error.URLError as e:
+            if attempt < 2:
+                time.sleep(2)
+                continue
+            raise ApiError(0, f"can't reach {url}: {e.reason}")
+    raise ApiError(0, "gave up")
+
+
+def show(x) -> None:
+    print(x if isinstance(x, str) else json.dumps(x, ensure_ascii=False, indent=1))
+
+
+# ───────────────────────────── commands ─────────────────────────────
+
+def c_login(a: list) -> None:
+    url = next((x for x in a if x.startswith("http")), "") or input("Workspace address (https://…): ").strip()
+    url = url.rstrip("/")
+    name = opt(a, "--name") or url.split("//")[-1].split(".")[0]
+    print("Create a key in your workspace: panel → API → New key (access «manage» lets Claude change the setup).")
+    key = getpass.getpass("Paste the key (hidden): ").strip()
+    try:
+        me = call("GET", "/v1", url=url, key=key)
+    except ApiError as e:
+        die(f"✗ The workspace didn't accept this key — {e}")
+    key_set(name, key)
+    c = cfg()
+    c["workspaces"].setdefault(name, {})["url"] = url
+    c["current"] = name
+    save_cfg(c)
+    sc = (me.get("key") or {}).get("scope") or me.get("scope") or "?"
+    print(f"✓ Connected «{name}» ({url}) · key access: {sc}")
+
+
+def c_status(a: list) -> None:
+    url, _, n = current()
+    me = call("GET", "/v1")
+    s = call("GET", "/v1/setup")
+    conns = s["options"]["connections"]
+    print(f"Workspace «{n}» · {url}")
+    print(f"Key: {json.dumps(me.get('key') or {k: me.get(k) for k in ('scope', 'name') if k in me}, ensure_ascii=False)}")
+    print(f"Agents: {', '.join(x['name'] + ('' if x['on'] else ' (off)') for x in s['agents'])}")
+    print(f"Connected: {', '.join(c['name'] for c in conns if c['connected'] and not c['builtin']) or 'nothing yet'}")
+    print(f"Agents' model: {s['models'].get('agents_default') or 'automatic'}")
+
+
+def c_setup(a: list) -> None:
+    sub = a[0] if a else "export"
+    if sub == "export":
+        s = call("GET", "/v1/setup")
+        out = json.dumps(s, ensure_ascii=False, indent=1)
+        if len(a) > 1:
+            Path(a[1]).write_text(out)
+            print(f"✓ Saved to {a[1]} — edit it, then: aurel setup plan {a[1]}")
+        else:
+            print(out)
+    elif sub in ("plan", "apply"):
+        if len(a) < 2:
+            die(f"aurel setup {sub} FILE")
+        spec = json.loads(Path(a[1]).read_text())
+        spec.pop("options", None)
+        p = call("POST", "/v1/setup/plan", {"setup": spec})
+        for w in p["warnings"]:
+            print("⚠", w)
+        for e in p["errors"]:
+            print("✗", e)
+        for c in p["changes"]:
+            print("•", c["kind"], c["target"], c["action"], " ".join(f"{k}={v}" for k, v in c.items() if k not in ("kind", "target", "action")))
+        print(p["summary"])
+        if sub == "plan" or not p["ok"] or not p["changes"]:
+            sys.exit(0 if p["ok"] else 2)
+        if "--yes" not in a and input("Apply these changes? [y/N] ").strip().lower() not in ("y", "yes"):
+            die("Nothing changed.", 0)
+        r = call("POST", "/v1/setup/apply", {"setup": spec, "confirm": True})
+        for x in r.get("results", []):
+            print("✓" if x["ok"] else "✗", x["kind"], x["target"], x.get("error", ""))
+        print(r["summary"])
+    elif sub == "backups":
+        show(call("GET", "/v1/setup/backups"))
+    elif sub == "undo":
+        show(call("POST", "/v1/setup/undo", {"backup": a[1] if len(a) > 1 else ""}))
+    else:
+        die("aurel setup export|plan|apply|backups|undo")
+
+
+def c_agents(a: list) -> None:
+    for x in call("GET", "/v1/setup")["agents"]:
+        print(f"{x['name']:<14} {x['kind']:<7} {'on ' if x['on'] else 'off'} {x.get('model') or 'automatic':<40} {x['title']}")
+
+
+def c_models(a: list) -> None:
+    s = call("GET", "/v1/setup")
+    for m in s["options"]["models"]:
+        print(f"{m['id']:<55} {m['group']:<18} {m['label']}")
+    print(f"\nAgents use: {s['models'].get('agents_default') or 'automatic'}")
+
+
+def c_task(a: list) -> None:
+    text = " ".join(x for x in a if not x.startswith("--") and x not in (opt(a, "--agent"), opt(a, "--wait")))
+    r = call("POST", "/v1/tasks", {"text": text, "agent": opt(a, "--agent") or None, "wait": int(opt(a, "--wait") or 60)}, timeout=200)
+    print(r.get("result") or r.get("answer") or json.dumps(r, ensure_ascii=False, indent=1))
+
+
+def c_chat(a: list) -> None:
+    agent = a[0] if a else None
+    session = None
+    print(f"Chat with {agent or 'the default agent'} — empty line to quit.")
+    while True:
+        try:
+            t = input("you › ").strip()
+        except EOFError:
+            break
+        if not t:
+            break
+        r = call("POST", "/v1/chat", {"text": t, "agent": agent, "session": session, "wait": 90}, timeout=200)
+        session = r.get("session") or session
+        print(f"{r.get('agent') or agent or 'agent'} › {r.get('reply') or r.get('answer') or r.get('result') or json.dumps(r, ensure_ascii=False)}")
+
+
+def c_mcp(a: list) -> None:
+    url, _, n = current()
+    print(f"""Claude Code (one line, the key stays in your shell only while it runs):
+  claude mcp add --transport http aurel-{n} {url}/v1/mcp --header "Authorization: Bearer $(aurel key)"
+
+Claude Desktop / any MCP client (Settings → Connectors / mcp.json):
+  {{"mcpServers": {{"aurel-{n}": {{"type": "http", "url": "{url}/v1/mcp", "headers": {{"Authorization": "Bearer <your key>"}}}}}}}}
+
+Tools then include setup_get · setup_plan · setup_apply · setup_undo · list_agents · give_task · chat_with_agent · run_workflow.""")
+
+
+def c_key(a: list) -> None:
+    print(current()[1])
+
+
+def c_workspaces(a: list) -> None:
+    c = cfg()
+    for n, w in c["workspaces"].items():
+        print(("* " if n == c.get("current") else "  ") + f"{n:<16} {w.get('url')}")
+
+
+def c_use(a: list) -> None:
+    c = cfg()
+    if not a or a[0] not in c["workspaces"]:
+        die(f"Known: {', '.join(c['workspaces']) or 'none'}")
+    c["current"] = a[0]
+    save_cfg(c)
+    print(f"✓ Using «{a[0]}»")
+
+
+def c_api(a: list) -> None:
+    if len(a) < 2:
+        die("aurel api GET|POST|PUT /v1/... ['JSON']")
+    show(call(a[0].upper(), a[1], json.loads(a[2]) if len(a) > 2 else None))
+
+
+def c_workflows(a: list) -> None:
+    for w in call("GET", "/v1/workflows").get("workflows", []):
+        print(f"#{w['id']:<5} {w.get('status', ''):<4} {w['title']}")
+
+
+def c_run(a: list) -> None:
+    body = json.loads(a[1]) if len(a) > 1 and a[1].startswith("{") else {}
+    body.setdefault("wait", True)
+    if "--test" in a:
+        body["test"] = True
+    show(call("POST", f"/v1/workflows/{a[0]}/run", body, timeout=90))
+
+
+def c_approvals(a: list) -> None:
+    show(call("GET", "/v1/approvals"))
+
+
+# ───────────────────────────── aurel do: a small local agent ─────────────────────────────
+
+def _ai_endpoint() -> tuple:
+    if os.environ.get("AUREL_AI_URL"):
+        return os.environ["AUREL_AI_URL"].rstrip("/"), os.environ.get("AUREL_AI_KEY", ""), os.environ.get("AUREL_MODEL", "")
+    if os.environ.get("OPENROUTER_API_KEY"):
+        return "https://openrouter.ai/api/v1", os.environ["OPENROUTER_API_KEY"], os.environ.get("AUREL_MODEL", "anthropic/claude-sonnet-4.5")
+    if os.environ.get("OPENAI_API_KEY"):
+        return "https://api.openai.com/v1", os.environ["OPENAI_API_KEY"], os.environ.get("AUREL_MODEL", "gpt-4.1-mini")
+    return "http://127.0.0.1:11434/v1", "", os.environ.get("AUREL_MODEL", "qwen3:8b")     # Ollama on this computer
+
+
+TOOLS = [
+    {"name": "workspace_api", "description": "Call the Aurel Workspace API. GET /v1/setup first to learn the workspace. Setup changes: POST /v1/setup/plan, then /v1/setup/apply with confirm=true.",
+     "parameters": {"type": "object", "required": ["method", "path"], "properties": {"method": {"type": "string", "enum": ["GET", "POST", "PUT"]}, "path": {"type": "string"}, "body": {"type": "object"}}}},
+    {"name": "read_file", "description": "Read a text file on this computer.", "parameters": {"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}}}},
+    {"name": "list_dir", "description": "List a folder.", "parameters": {"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}}}},
+    {"name": "write_file", "description": "Write a text file (the person confirms).", "parameters": {"type": "object", "required": ["path", "content"], "properties": {"path": {"type": "string"}, "content": {"type": "string"}}}},
+    {"name": "shell", "description": "Run a shell command (the person confirms every command).", "parameters": {"type": "object", "required": ["command"], "properties": {"command": {"type": "string"}}}},
+]
+
+
+def _ok(what: str, yes: bool) -> bool:
+    if yes:
+        return True
+    try:
+        return input(f"\n  ⚠ {what}\n  Allow? [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:                # no terminal (CI, a pipe): nobody can say yes
+        return False
+
+
+def _inside_cwd(path: str) -> bool:
+    """A write --yes may auto-confirm: under the current folder (symlinks and .. resolved), never inside .git (hooks run code)."""
+    try:
+        cwd = Path.cwd().resolve()
+        p = Path(path).expanduser()
+        p = (p if p.is_absolute() else cwd / p).resolve()
+        rel = p.relative_to(cwd)
+    except (ValueError, OSError, RuntimeError):
+        return False
+    return bool(rel.parts) and ".git" not in rel.parts
+
+
+def _tool(name: str, args: dict, yes: bool) -> str:
+    try:
+        if name == "workspace_api":
+            m = str(args.get("method", "GET")).upper()
+            if m != "GET" and str(args.get("path", "")).startswith("/v1/setup/apply") and not _ok(f"apply a setup to the workspace", yes):
+                return "the person said no"
+            return json.dumps(call(m, str(args["path"]), args.get("body")), ensure_ascii=False)[:20000]
+        if name == "read_file":
+            return Path(args["path"]).expanduser().read_text(errors="replace")[:20000]
+        if name == "list_dir":
+            return "\n".join(sorted(p.name + ("/" if p.is_dir() else "") for p in Path(args["path"]).expanduser().iterdir())[:400])
+        if name == "write_file":
+            if not _ok(f"write {args['path']} ({len(args['content'])} chars)", yes and _inside_cwd(str(args["path"]))):
+                return "the person said no"
+            Path(args["path"]).expanduser().write_text(args["content"])
+            return "written"
+        if name == "shell":
+            if not _ok(f"run: {args['command']}", False):      # --yes never auto-runs a command: untrusted text can steer the AI
+                return "the person said no"
+            r = subprocess.run(args["command"], shell=True, capture_output=True, text=True, timeout=300)
+            return (r.stdout + r.stderr)[-12000:] + f"\n(exit {r.returncode})"
+    except ApiError as e:
+        return f"API error {e}"
+    except Exception as e:
+        return f"error: {e}"
+    return "unknown tool"
+
+
+def c_do(a: list) -> None:
+    yes = "--yes" in a
+    goal = " ".join(x for x in a if x != "--yes")
+    if not goal:
+        die('aurel do "what to do"')
+    base, key, model = _ai_endpoint()
+    msgs = [{"role": "system", "content": "You are aurel, a careful assistant that sets up and runs the person's Aurel AI-agents workspace and helps on their computer. "
+             "Read before you change. For workspace setup: GET /v1/setup, write the smallest setup, POST /v1/setup/plan, explain the changes, then apply. "
+             "Never ask for or print API keys or passwords. Finish with a short summary."},
+            {"role": "user", "content": goal}]
+    tools = [{"type": "function", "function": t} for t in TOOLS]
+    for _ in range(30):
+        req = urllib.request.Request(base + "/chat/completions", data=json.dumps({"model": model, "messages": msgs, "tools": tools}).encode(),
+                                     headers={"Content-Type": "application/json", **({"Authorization": "Bearer " + key} if key else {})})
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                m = json.loads(r.read())["choices"][0]["message"]
+        except Exception as e:
+            die(f"AI call failed ({base}, model {model}): {e}. Set OPENROUTER_API_KEY, OPENAI_API_KEY or AUREL_AI_URL/AUREL_MODEL.")
+        msgs.append({k: v for k, v in m.items() if k in ("role", "content", "tool_calls")})
+        calls = m.get("tool_calls") or []
+        if m.get("content"):
+            print(m["content"])
+        if not calls:
+            return
+        for tc in calls:
+            fn = tc["function"]
+            args = json.loads(fn.get("arguments") or "{}")
+            print(f"  → {fn['name']} {json.dumps(args, ensure_ascii=False)[:160]}")
+            msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": _tool(fn["name"], args, yes)})
+    print("(stopped after 30 steps)")
+
+
+def opt(a: list, name: str) -> str:
+    return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else ""
+
+
+CMDS = {"login": c_login, "status": c_status, "setup": c_setup, "agents": c_agents, "models": c_models, "task": c_task, "chat": c_chat,
+        "mcp": c_mcp, "key": c_key, "workspaces": c_workspaces, "use": c_use, "api": c_api, "workflows": c_workflows, "run": c_run,
+        "approvals": c_approvals, "do": c_do}
+
+
+def main(argv=None) -> None:
+    a = list(sys.argv[1:] if argv is None else argv)
+    if not a or a[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return
+    if a[0] in ("-v", "--version", "version"):
+        print(f"aurel {VERSION}")
+        return
+    fn = CMDS.get(a[0])
+    if not fn:
+        die(f"Unknown command «{a[0]}». aurel help")
+    try:
+        fn(a[1:])
+    except ApiError as e:
+        die(f"✗ {e}")
+    except KeyboardInterrupt:
+        die("", 130)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aurel-cli"
+dynamic = ["version"]          # from aurel/cli.py VERSION — the one place the version is written
+description = "An open agent harness for the terminal (Claude Code / Codex style) that works with every connection of your Aurel workspace."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+dependencies = []              # Python's standard library only — always
+authors = [{ name = "Dmytro Nekrasov" }]
+keywords = ["agent", "cli", "llm", "claude", "harness", "aurel"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+]
+
+[project.urls]
+Homepage = "https://github.com/nekrasovdmytro/aurel-cli"
+Changelog = "https://github.com/nekrasovdmytro/aurel-cli/blob/main/CHANGELOG.md"
+Issues = "https://github.com/nekrasovdmytro/aurel-cli/issues"
+
+[project.scripts]
+aurel = "aurel.__main__:main"
+
+[tool.setuptools]
+# agent_harness/, legacy/ and tests/ stay in the repository only (developer tools) — never in the installed package
+packages = ["aurel", "aurel.harness", "aurel.harness.models", "aurel.harness.tools"]
+
+[tool.setuptools.dynamic]
+version = { attr = "aurel.cli.VERSION" }

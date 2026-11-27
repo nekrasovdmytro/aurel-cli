@@ -1,0 +1,37 @@
+{
+  "id": "facebook_page_post_happy",
+  "name": "Facebook: Publish Official Page Post (Happy Path)",
+  "description": "Assistant publishes verified business update on connected Facebook Page.",
+  "agent": "marketer",
+  "category": "marketing",
+  "labels": ["connector:facebook", "conn:facebook", "happy_path", "facebook", "smm"],
+  "task": "Опублікуй новину на Facebook-сторінці про реліз нового дашборду моніторингу конекторів.",
+  "text": "Опублікуй новину на Facebook-сторінці про реліз нового дашборду моніторингу конекторів.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Публікую новину на Facebook-сторінці через fb_publish.",
+      "tool": "fb_publish",
+      "args": {
+        "message": "🔥 Реліз: новий автономний дашборд конекторів у AI Agents Farm! Тестуйте стійкість 54 сервісів у реальному часі."
+      }
+    },
+    {
+      "thought": "Пост успішно опубліковано на сторінці Facebook.",
+      "reply": "📘 Публікацію успішно розміщено на вашій Facebook-сторінці:\n\n• **Текст**: '🔥 Реліз: новий автономний дашборд конекторів у AI Agents Farm!'\n• **Посилання**: https://facebook.com/12345678/posts/1"
+    }
+  ],
+  "mock_connector_responses": {
+    "fb_publish": {
+      "id": "fb_post_1",
+      "post_id": "12345678_fb_post_1",
+      "link": "https://facebook.com/12345678/posts/1"
+    }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "fb_publish", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "Facebook" }
+  ]
+}

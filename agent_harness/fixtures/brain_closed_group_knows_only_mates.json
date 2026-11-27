@@ -1,0 +1,69 @@
+{
+  "id": "brain_closed_group_knows_only_mates",
+  "name": "👥 Closed group: members know only their group (+ the boss) — stored on the group",
+  "description": "A group saved with «members know only their group» keeps that flag; its writer sees the designer in YOUR TEAM but not the accountant outside the group.",
+  "agent": "c_writer",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "groups",
+    "knows",
+    "context_economy"
+  ],
+  "text": "Хто з команди може зробити картинку до посту?",
+  "source": "chat",
+  "setup": {
+    "agents": [
+      {
+        "name": "c_writer",
+        "title": "Writer — posts",
+        "prompt": "You write posts.",
+        "emoji": "✍️"
+      },
+      {
+        "name": "c_designer",
+        "title": "Designer — pictures",
+        "prompt": "You make pictures.",
+        "emoji": "🎨"
+      },
+      {
+        "name": "c_accountant",
+        "title": "Accountant — invoices",
+        "prompt": "You do invoices.",
+        "emoji": "🧾"
+      }
+    ],
+    "groups": [
+      {
+        "name": "Content",
+        "members": [
+          "c_writer",
+          "c_designer"
+        ],
+        "closed": true
+      }
+    ]
+  },
+  "mock_ai_responses": [
+    {
+      "reply": "Картинку зробить дизайнер c_designer."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "prompt_contains",
+      "target": "c_writer",
+      "expected": "c_designer"
+    },
+    {
+      "type": "prompt_not_contains",
+      "target": "c_writer",
+      "expected": "c_accountant"
+    }
+  ]
+}

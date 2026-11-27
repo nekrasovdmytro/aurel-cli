@@ -1,0 +1,69 @@
+{
+  "id": "multi_turn_ecom_dispute_stress",
+  "name": "E-Commerce Customer Dispute & Refund Multi-Turn Stress Test",
+  "description": "Customer complaint resolution testing WooCommerce order inspection, Nova Poshta shipment tracking, and draft resolution note.",
+  "agent": "boss",
+  "category": "multi_connector",
+  "labels": ["enterprise", "multi-turn", "stress-test", "woocommerce", "nova_poshta", "dispute"],
+  "task": "Resolve a customer shipment delay dispute with tracking lookup and order note",
+  "text": "Where is my order #5512? It was supposed to arrive two days ago!",
+  "turns": [
+    "Where is my order #5512? It was supposed to arrive two days ago!",
+    "It has been stuck in transit for 48 hours. This is unacceptable, please check tracking.",
+    "Okay, add a priority notice to my order and confirm."
+  ],
+  "mock_ai_responses": [
+    {
+      "thought": "Retrieving full details of WooCommerce order 5512",
+      "tool": "wc_order",
+      "args": {
+        "id": 5512
+      }
+    },
+    {
+      "thought": "Informing customer of order status and tracking",
+      "reply": "I retrieved order #5512. It was shipped via Nova Poshta with TTN 20450123456789. Checking live tracking now."
+    },
+    {
+      "thought": "Tracking shipment status via Nova Poshta",
+      "tool": "np_track",
+      "args": {
+        "numbers": ["20450123456789"]
+      }
+    },
+    {
+      "thought": "Explaining delay and offering resolution",
+      "reply": "Tracking indicates parcel 20450123456789 is at the central sorting hub and scheduled for delivery tomorrow. I can add a priority note to your order."
+    },
+    {
+      "thought": "Adding order note in WooCommerce",
+      "tool": "wc_order_note",
+      "args": {
+        "id": 5512,
+        "text": "Priority expedited shipment note. Customer updated.",
+        "to_customer": true
+      }
+    },
+    {
+      "thought": "Confirming resolution to customer",
+      "reply": "A customer note has been attached to order #5512. Your parcel will be delivered tomorrow!"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash"
+    },
+    {
+      "type": "tool_called",
+      "target": "wc_order"
+    },
+    {
+      "type": "tool_called",
+      "target": "np_track"
+    },
+    {
+      "type": "tool_called",
+      "target": "wc_order_note"
+    }
+  ]
+}

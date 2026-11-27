@@ -1,0 +1,99 @@
+{
+  "id": "brain_boss_plans_launch",
+  "name": "Brain: the boss turns «plan it with the team» into a plan with rounds (not started)",
+  "description": "The owner asks the boss to plan a gift-set launch. The boss calls board_plan: copywriter in round 1, designer in round 2. Nothing runs until the owner presses ▶.",
+  "agent": "boss",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "plan",
+    "boss"
+  ],
+  "text": "Сплануй з командою запуск подарункових наборів: спершу текст, потім обкладинка",
+  "source": "chat",
+  "setup": {
+    "agents": [
+      {
+        "name": "copywriter",
+        "title": "Copywriter",
+        "prompt": "You write posts.",
+        "emoji": "✍️"
+      },
+      {
+        "name": "designer_bot",
+        "title": "Designer",
+        "prompt": "You make images.",
+        "emoji": "🎨"
+      }
+    ]
+  },
+  "mock_ai_responses": [
+    {
+      "tool": "board_plan",
+      "args": {
+        "title": "Gift set launch",
+        "goal": "Launch the autumn gift sets",
+        "steps": [
+          {
+            "to": "copywriter",
+            "title": "Launch post",
+            "task": "Write the launch post for the autumn gift sets",
+            "round": 1
+          },
+          {
+            "to": "designer_bot",
+            "title": "Cover",
+            "task": "Make a cover image for the launch post",
+            "round": 2
+          }
+        ]
+      }
+    },
+    {
+      "reply": "🗺 План «Gift set launch» готовий: 2 раунди. Запусти його в 📚 RAG & learning → Board."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "board_plan",
+      "expected": true
+    },
+    {
+      "type": "board_item",
+      "target": "",
+      "expected": {
+        "kind": "plan",
+        "contains": "gift sets"
+      }
+    },
+    {
+      "type": "board_item",
+      "target": "",
+      "expected": {
+        "kind": "ticket",
+        "to": "copywriter",
+        "status": "open"
+      }
+    },
+    {
+      "type": "board_item",
+      "target": "",
+      "expected": {
+        "kind": "ticket",
+        "to": "designer_bot",
+        "status": "open"
+      }
+    },
+    {
+      "type": "plan_status",
+      "target": "Gift set launch",
+      "expected": "open"
+    }
+  ]
+}

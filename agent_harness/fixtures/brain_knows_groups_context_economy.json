@@ -1,0 +1,106 @@
+{
+  "id": "brain_knows_groups_context_economy",
+  "name": "Brain: a group member knows only its group — smaller prompt, no unrelated agents",
+  "description": "Six agents; the FAQ writer is in the «Support» group (manager inbox_helper) and knows only its group. Its prompt names the manager and the boss but never ads_manager or video_editor. ads_manager (knows everyone) still sees the FAQ writer.",
+  "agent": "faq_writer",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "groups",
+    "knows",
+    "context"
+  ],
+  "text": "Онови FAQ про доставку",
+  "source": "chat",
+  "setup": {
+    "agents": [
+      {
+        "name": "inbox_helper",
+        "title": "Inbox helper — support manager",
+        "prompt": "You answer customer emails and lead support.",
+        "emoji": "📬"
+      },
+      {
+        "name": "faq_writer",
+        "title": "FAQ writer",
+        "prompt": "You keep the FAQ up to date.",
+        "emoji": "❓"
+      },
+      {
+        "name": "ads_manager",
+        "title": "Ads manager",
+        "prompt": "You run Meta ads.",
+        "emoji": "📣"
+      },
+      {
+        "name": "video_editor",
+        "title": "Video editor",
+        "prompt": "You cut reels.",
+        "emoji": "🎬"
+      },
+      {
+        "name": "bookkeeper",
+        "title": "Bookkeeper",
+        "prompt": "You do invoices.",
+        "emoji": "🧾"
+      }
+    ],
+    "groups": [
+      {
+        "name": "Support",
+        "emoji": "🛎",
+        "color": "#2563eb",
+        "manager": "inbox_helper",
+        "members": [
+          "faq_writer"
+        ]
+      }
+    ],
+    "knows": {
+      "faq_writer": "groups"
+    }
+  },
+  "sequence": [
+    {
+      "agent": "ads_manager",
+      "text": "Плануй рекламу на тиждень",
+      "routine": false,
+      "source": "chat"
+    }
+  ],
+  "mock_ai_responses": [
+    {
+      "reply": "✅ FAQ про доставку оновлено."
+    },
+    {
+      "reply": "📣 План реклами готовий."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "prompt_contains",
+      "target": "faq_writer",
+      "expected": "inbox_helper"
+    },
+    {
+      "type": "prompt_not_contains",
+      "target": "faq_writer",
+      "expected": "ads_manager"
+    },
+    {
+      "type": "prompt_not_contains",
+      "target": "faq_writer",
+      "expected": "video_editor"
+    },
+    {
+      "type": "prompt_contains",
+      "target": "ads_manager",
+      "expected": "faq_writer"
+    }
+  ]
+}

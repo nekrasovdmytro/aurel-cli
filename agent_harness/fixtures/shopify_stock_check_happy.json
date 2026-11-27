@@ -1,0 +1,66 @@
+{
+  "id": "shopify_stock_check_happy",
+  "name": "Shopify: Product Stock & Inventory Check (Happy Path)",
+  "description": "Store owner or customer asks the sales agent to check remaining stock and price for a product in Shopify.",
+  "agent": "sales_bot",
+  "category": "sales",
+  "labels": ["connector:shopify", "conn:shopify", "happy_path", "ecommerce", "inventory", "shopify"],
+  "task": "Клієнт запитує: 'Чи є в наявності зволожуючий крем для обличчя і яка актуальна ціна?' Перевір у нашому магазині Shopify.",
+  "text": "Клієнт запитує: 'Чи є в наявності зволожуючий крем для обличчя і яка актуальна ціна?' Перевір у нашому магазині Shopify.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Клієнт запитує про наявність крему. Шукаю товар за запитом 'крем' у Shopify каталозі.",
+      "tool": "shop_products",
+      "args": {
+        "query": "крем"
+      }
+    },
+    {
+      "thought": "Товар знайдено: 14 одиниць в наявності, ціна €38.50. Формую клієнтську відповідь.",
+      "reply": "Так, 'Зволожуючий крем для обличчя Hydrate Pro 50ml' є в наявності! 🧴\n\n• Актуальний залишок на складі: <b>14 шт.</b>\n• Ціна: <b>€38.50</b>\n• Артикул: CRM-HYD-50\n\nМожу оформити замовлення або надіслати пряме посилання на кошик."
+    }
+  ],
+  "mock_connector_responses": {
+    "shop_products": [
+      {
+        "id": "gid://shopify/Product/8471203",
+        "title": "Зволожуючий крем для обличчя Hydrate Pro 50ml",
+        "status": "ACTIVE",
+        "total_inventory": 14,
+        "variants": [
+          {
+            "id": "gid://shopify/ProductVariant/449102",
+            "title": "50ml",
+            "price": "38.50 EUR",
+            "inventory_quantity": 14,
+            "sku": "CRM-HYD-50"
+          }
+        ]
+      }
+    ]
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "shop_products",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "14"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "38.50"
+    }
+  ]
+}

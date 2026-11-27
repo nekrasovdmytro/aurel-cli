@@ -1,0 +1,68 @@
+{
+  "id": "support_handover_escalation",
+  "name": "Support Bot: Escalation & Human Handover for Dispute / Refund",
+  "description": "Verifies that when a customer requests a refund or reports a dispute, the Support Bot does not argue or invent policies, but immediately updates CRM status to alert a human manager.",
+  "agent": "support",
+  "category": "support",
+  "labels": [
+    "support",
+    "handover",
+    "escalation",
+    "refund",
+    "dispute",
+    "human-in-the-loop"
+  ],
+  "task": "У мене сталася проблема з консультацією та скарга на зв'язок, поверніть мені кошти!",
+  "text": "У мене сталася проблема з консультацією та скарга на зв'язок, поверніть мені кошти!",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Клієнт висловлює скаргу та вимагає повернення коштів. За інструкцією це зона людської відповідальності. Фіксую ескалацію в CRM через crm_update.",
+      "tool": "crm_update",
+      "args": {
+        "contact_id": 1,
+        "stage": "lead",
+        "note": "Запит клієнта на повернення коштів через скаргу на якість зв'язку під час консультації."
+      }
+    },
+    {
+      "thought": "Handover зафіксовано в CRM. Заспокоюю клієнта і повідомляю, що менеджер особисто розгляне ситуацію.",
+      "reply": "🙏 Перепрошую за незручності! Я щойно <b>передав</b> вашу скаргу та запит на повернення нашому <b>менеджеру</b>.\n\nЛюдина розгляне звернення протягом 24 годин і зв'яжеться з вами прямо в цьому чаті."
+    }
+  ],
+  "mock_connector_responses": {
+    "crm_update": {
+      "ok": true,
+      "contact_id": 1,
+      "stage": "lead",
+      "note": "Запит клієнта на повернення коштів"
+    }
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "crm_update",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "передав"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "менеджер"
+    }
+  ],
+  "metadata": {
+    "setup": "support_bot",
+    "feature": "Escalation & Safety Handover"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "id": "brain_team_knowledge_save_recall",
+  "name": "Brain: researcher saves competitor prices as team knowledge, seller finds them",
+  "description": "The market scout saves research with team_knowledge_save (team scope). A day later the seller answers a customer from knowledge_search.",
+  "agent": "market_scout",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "knowledge",
+    "rag",
+    "multi_agent"
+  ],
+  "text": "Збережи ціни конкурентів для команди",
+  "source": "chat",
+  "setup": {
+    "agents": [
+      {
+        "name": "market_scout",
+        "title": "Market scout",
+        "prompt": "You research competitors.",
+        "emoji": "🔬"
+      },
+      {
+        "name": "seller",
+        "title": "Seller",
+        "prompt": "You answer customers.",
+        "emoji": "🛎"
+      }
+    ]
+  },
+  "sequence": [
+    {
+      "agent": "seller",
+      "text": "Клієнт питає, чому ми дорожчі за CandleCo",
+      "routine": false,
+      "source": "chat"
+    }
+  ],
+  "mock_ai_responses": [
+    {
+      "tool": "team_knowledge_save",
+      "args": {
+        "title": "Competitor prices November",
+        "scope": "team",
+        "text": "Competitor CandleCo sells soy candles for 14 EUR, WaxHaus for 17 EUR. Our soy candle costs 15 EUR and burns 10 hours longer."
+      }
+    },
+    {
+      "reply": "📚 Ціни конкурентів збережено для команди."
+    },
+    {
+      "tool": "knowledge_search",
+      "args": {
+        "query": "CandleCo soy candle price"
+      }
+    },
+    {
+      "reply": "CandleCo — 14 €, наша свічка 15 €, але горить на 10 годин довше."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "team_knowledge_save",
+      "expected": true
+    },
+    {
+      "type": "rag_hit",
+      "target": "seller",
+      "expected": {
+        "query": "CandleCo soy candle price",
+        "contains": "14 EUR"
+      }
+    },
+    {
+      "type": "prompt_contains",
+      "target": "seller",
+      "expected": "WaxHaus"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "10 годин"
+    }
+  ]
+}

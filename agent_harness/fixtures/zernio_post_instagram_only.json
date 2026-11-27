@@ -1,0 +1,30 @@
+{
+  "id": "zernio_post_instagram_only",
+  "name": "Social accounts: post a photo to Instagram only, by platform name",
+  "description": "The agent publishes to one network named by platform (no account ids), with the picture URL — a ✅ draft.",
+  "agent": "support",
+  "category": "marketing",
+  "labels": ["connector:zernio", "conn:zernio", "posting", "instagram"],
+  "text": "Опублікуй в Instagram фото https://example.com/autumn.jpg з текстом: «Осінні фотосесії в Мюнхені — вільні дати в листопаді 🍂»",
+  "source": "chat",
+  "connector_mode": "happy",
+  "setup": {
+    "agents": [{"name": "support", "title": "Instagram support", "emoji": "💬", "connectors": ["zernio", "notes"],
+                "prompt": "You are the studio's Instagram assistant: answer messages and publish posts the owner asks for."}]
+  },
+  "mock_ai_responses": [
+    {"tool": "zn_post", "args": {"text": "Осінні фотосесії в Мюнхені — вільні дати в листопаді 🍂", "accounts": ["instagram"], "media": ["https://example.com/autumn.jpg"]}},
+    {"reply": "📸 Пост для Instagram готовий — підтвердь ✅."}
+  ],
+  "mock_connector_responses": {
+    "zn_accounts": {"accounts": [{"id": "acc_ig", "platform": "instagram", "username": "studio_photo_demo"}]},
+    "zn_post": {"posted": true, "id": "post_1", "where": ["instagram @studio_photo_demo"]}
+  },
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "tool_called", "target": "zn_post", "expected": true},
+    {"type": "arg_match", "target": "zn_post.accounts", "expected": "instagram"},
+    {"type": "arg_match", "target": "zn_post.media", "expected": "autumn.jpg"},
+    {"type": "tool_not_called", "target": "zn_send_message", "expected": true}
+  ]
+}

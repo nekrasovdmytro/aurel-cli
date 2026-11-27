@@ -1,0 +1,40 @@
+{
+  "id": "batch_bible_verses_one_step",
+  "name": "⚡ Batch: verses + topic search + notes in ONE AI step (2026-11-19)",
+  "description": "A church post needs several verses, a topic search and the owner's notes. The agent asks for all three at once ({\"calls\": […]}): one AI step instead of three, many references in one bible_verses call, results back in order, then the post draft.",
+  "agent": "boss",
+  "category": "cost",
+  "labels": ["batch", "cost", "bible", "regression", "conn:bible"],
+  "task": "Зроби пост на неділю: Івана 3:16, 18 і Псалом 23:1-2, ще знайди вірш про надію і глянь мої нотатки про стиль.",
+  "text": "Зроби пост на неділю: Івана 3:16, 18 і Псалом 23:1-2, ще знайди вірш про надію і глянь мої нотатки про стиль.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {"calls": [
+      {"tool": "bible_verses", "args": {"refs": "Івана 3:16, 18; Псалом 23:1-2", "translation": "ubio"}},
+      {"tool": "bible_search", "args": {"query": "надія"}},
+      {"tool": "note_search", "args": {"query": "стиль постів"}}
+    ], "notes": "three independent look-ups at once"},
+    {"tool": "tg_post", "args": {"chat": "@sunday_church", "text": "Бо так полюбив Бог світ… (Івана 3:16)\nГосподь — то мій Пастир (Псалом 23:1)"}},
+    {"reply": "Пост готовий — тисни ✅. Вірші: Івана 3:16, 3:18, Псалом 23:1-2."}
+  ],
+  "mock_connector_responses": {
+    "bible_verses": [
+      {"ref": "Івана 3:16", "translation": "Огієнко", "text": "Бо так полюбив Бог світ, що дав Сина Свого Однородженого…"},
+      {"ref": "Івана 3:18", "translation": "Огієнко", "text": "Хто вірує в Нього, не буде засуджений…"},
+      {"ref": "Псалом 23:1-2", "translation": "Огієнко", "text": "Господь — то мій Пастир, тому в недостатку не буду…"}
+    ],
+    "bible_search": [{"ref": "Римлян 15:13", "text": "А Бог надії нехай вас наповнить…"}]
+  },
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "tool_call_count", "target": "bible_verses", "expected": 1},
+    {"type": "tool_call_count", "target": "bible_search", "expected": 1},
+    {"type": "tool_called", "target": "note_search", "expected": true},
+    {"type": "arg_match", "target": "bible_verses.refs", "expected": "Псалом 23:1-2"},
+    {"type": "action_created", "target": "tg_post", "expected": true},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM events WHERE kind='agents' AND action='batch'", "expected": 1},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM events WHERE kind='agents' AND action='batch_done'", "expected": 1},
+    {"type": "output_contains", "target": "output", "expected": "Псалом 23:1-2"}
+  ]
+}

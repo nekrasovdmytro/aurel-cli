@@ -1,0 +1,43 @@
+{
+  "id": "woocommerce_inventory_order_happy",
+  "name": "WooCommerce: Order Inspection & Inventory Stock Query (Happy Path)",
+  "description": "Assistant queries WooCommerce store for processing orders and verifies product inventory levels.",
+  "agent": "sales",
+  "category": "sales",
+  "labels": ["connector:woocommerce", "conn:woocommerce", "happy_path", "woocommerce", "ecommerce"],
+  "task": "Перевір нові замовлення в WooCommerce та залишок на складі для товару 'Натуральна сироватка для обличчя'.",
+  "text": "Перевір нові замовлення в WooCommerce та залишок на складі для товару 'Натуральна сироватка для обличчя'.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Перевіряю нові замовлення через wc_orders.",
+      "tool": "wc_orders",
+      "args": { "status": "processing" }
+    },
+    {
+      "thought": "Перевіряю залишок сироватки на складі через wc_products.",
+      "tool": "wc_products",
+      "args": { "search": "сироватка" }
+    },
+    {
+      "thought": "Формую точний звіт для менеджера магазину.",
+      "reply": "🛒 Звіт по WooCommerce:\n\n• **Нові замовлення**: Замовлення #401 (Марія Шевченко, €65.00, статус 'processing')\n• **Склад**: 'Натуральна сироватка для обличчя' — в наявності 18 шт. (ціна: €32.00)"
+    }
+  ],
+  "mock_connector_responses": {
+    "wc_orders": [
+      { "id": 401, "order_number": 401, "total": "65.00", "status": "processing", "customer": "Марія Шевченко" }
+    ],
+    "wc_products": [
+      { "id": 81, "name": "Натуральна сироватка для обличчя", "price": "32.00", "stock_status": "instock", "stock_quantity": 18 }
+    ]
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "wc_orders", "expected": true },
+    { "type": "tool_called", "target": "wc_products", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "WooCommerce" },
+    { "type": "output_contains", "target": "output", "expected": "18 шт" }
+  ]
+}

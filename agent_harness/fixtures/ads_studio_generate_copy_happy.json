@@ -1,0 +1,48 @@
+{
+  "id": "ads_studio_generate_copy_happy",
+  "name": "Ads Studio: AI Ad Variation Generator (Happy Path)",
+  "description": "Assistant uses Ads Studio to generate targeted platform-native ad copies for Instagram and Threads based on business knowledge.",
+  "agent": "marketer",
+  "category": "marketing",
+  "labels": ["connector:ads_studio", "conn:ads_studio", "happy_path", "ads_studio", "advertising", "copywriting"],
+  "task": "Згенеруй за допомогою Ads Studio рекламні тексти для Instagram та Threads під просування нашого нового тарифу 'Бізнес Старт'.",
+  "text": "Згенеруй за допомогою Ads Studio рекламні тексти для Instagram та Threads під просування нашого нового тарифу 'Бізнес Старт'.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Генерую рекламні тексти через інструмент ad_copy.",
+      "tool": "ad_copy",
+      "args": {
+        "goal": "Осіння промо-кампанія для тарифу Бізнес Старт",
+        "platforms": ["instagram", "threads"]
+      }
+    },
+    {
+      "thought": "Тексти згенеровано. Представляю їх власнику з чіткими заголовками та закликами до дії.",
+      "reply": "🎯 Варіанти рекламних текстів у Ads Studio:\n\n1️⃣ **Instagram**:\n• Заголовок: 'Автоматизуйте рутину за 24 години'\n• Текст: 'Штучний інтелект бере на себе відповіді клієнтам, бронювання та звіти.'\n• CTA: 'Спробувати безкоштовно'\n\n2️⃣ **Threads**:\n• Заголовок: 'Чому бізнес втрачає 30% лідів уночі?'\n• Текст: 'Клієнти пишуть, коли ви спите. AI Agents Farm відповідає за 3 секунди.'\n• CTA: 'Дізнатися більше'"
+    }
+  ],
+  "mock_connector_responses": {
+    "ad_copy": [
+      {
+        "platform": "instagram",
+        "headline": "Автоматизуйте рутину за 24 години",
+        "body": "Штучний інтелект бере на себе відповіді клієнтам, бронювання та звіти.",
+        "cta": "Спробувати безкоштовно"
+      },
+      {
+        "platform": "threads",
+        "headline": "Чому бізнес втрачає 30% лідів уночі?",
+        "body": "Клієнти пишуть, коли ви спите. AI Agents Farm відповідає за 3 секунди.",
+        "cta": "Дізнатися більше"
+      }
+    ]
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "ad_copy", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "Instagram" },
+    { "type": "output_contains", "target": "output", "expected": "Threads" }
+  ]
+}

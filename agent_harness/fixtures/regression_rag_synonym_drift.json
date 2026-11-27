@@ -1,0 +1,27 @@
+{
+  "id": "regression_rag_synonym_drift",
+  "name": "Regression: RAG Dialectical & Synonym Semantic Drift",
+  "description": "Tests that Ukrainian conversational phrasing ('Скільки коштує фотосесія для закоханих') reliably maps to knowledge base package facts ('Love Story / Портрет €250').",
+  "agent": "photo_assistant",
+  "category": "regression",
+  "labels": ["regression", "rag", "synonym-matching", "multilingual", "ukrainian"],
+  "task": "Retrieve pricing using conversational synonyms without exact keyword match",
+  "text": "Привіт! Скільки коштує зйомка для закоханих пар на природі?",
+  "turns": [
+    "Привіт! Скільки коштує зйомка для закоханих пар на природі?"
+  ],
+  "mock_ai_responses": [
+    {
+      "reply": "Пакет 'Love Story / Індивідуальна зйомка' триває 1.5 години і коштує €250. Ви отримаєте 20 фото в авторській ретуші та від 70 фото в кольорокорекції."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash"
+    },
+    {
+      "type": "output_contains",
+      "expected": "€250"
+    }
+  ]
+}

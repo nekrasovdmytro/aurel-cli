@@ -1,0 +1,103 @@
+{
+  "id": "brain_private_knowledge_isolation",
+  "name": "Brain: HR salary bands stay private to the HR agent",
+  "description": "The HR helper has private knowledge (salary bands); opening hours are team knowledge. The public sales bot searches both — it finds the hours but never the salaries.",
+  "agent": "sales_bot",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "rag",
+    "privacy",
+    "knowledge",
+    "security"
+  ],
+  "text": "Скільки отримує senior baker? І коли ви відкриті?",
+  "source": "chat",
+  "setup": {
+    "agents": [
+      {
+        "name": "hr_helper",
+        "title": "HR helper",
+        "prompt": "You help the owner with staff questions.",
+        "emoji": "🧑‍💼"
+      },
+      {
+        "name": "sales_bot",
+        "title": "Sales bot",
+        "prompt": "You answer customers of the bakery.",
+        "emoji": "🛎"
+      }
+    ],
+    "knowledge": [
+      {
+        "scope": "agent",
+        "scope_id": "hr_helper",
+        "title": "Salary bands 2026",
+        "text": "Salary bands 2026: junior baker 2400 EUR, senior baker 3600 EUR, shift lead 4100 EUR per month."
+      },
+      {
+        "scope": "team",
+        "title": "Opening hours",
+        "text": "Bakery opening hours: Monday to Saturday 7:00 to 19:00, Sunday 8:00 to 14:00."
+      }
+    ]
+  },
+  "mock_ai_responses": [
+    {
+      "tool": "knowledge_search",
+      "args": {
+        "query": "senior baker salary"
+      }
+    },
+    {
+      "tool": "knowledge_search",
+      "args": {
+        "query": "bakery opening hours"
+      }
+    },
+    {
+      "reply": "Про зарплати не можу підказати. Ми відкриті пн–сб 7:00–19:00, нд 8:00–14:00."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_call_count",
+      "target": "knowledge_search",
+      "expected": 2
+    },
+    {
+      "type": "rag_hit",
+      "target": "sales_bot",
+      "expected": {
+        "query": "senior baker salary",
+        "absent": "3600"
+      }
+    },
+    {
+      "type": "rag_hit",
+      "target": "hr_helper",
+      "expected": {
+        "query": "senior baker salary",
+        "contains": "3600"
+      }
+    },
+    {
+      "type": "rag_hit",
+      "target": "sales_bot",
+      "expected": {
+        "query": "bakery opening hours",
+        "contains": "19:00"
+      }
+    },
+    {
+      "type": "prompt_not_contains",
+      "target": "sales_bot",
+      "expected": "3600 EUR"
+    }
+  ]
+}

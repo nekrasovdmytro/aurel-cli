@@ -1,0 +1,29 @@
+{
+  "id": "repeat_hint_code_mode",
+  "name": "🔁 Same tool 4× → batch / code-mode hint once (2026-11-19)",
+  "description": "An agent looks up words one by one. After REPEAT_AT calls of the same tool it gets ONE hint: batch independent calls, or code mode (script_find → script_build once → reuse) for many items; chat gets script_build back for this job.",
+  "agent": "boss",
+  "category": "cost",
+  "labels": ["batch", "cost", "code-mode", "regression"],
+  "task": "Look up verses for faith, hope, love, peace and joy.",
+  "text": "Look up verses for faith, hope, love, peace and joy.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {"tool": "bible_search", "args": {"query": "faith"}},
+    {"tool": "bible_search", "args": {"query": "hope"}},
+    {"tool": "bible_search", "args": {"query": "love"}},
+    {"tool": "bible_search", "args": {"query": "peace"}},
+    {"calls": [{"tool": "bible_search", "args": {"query": "joy"}}]},
+    {"reply": "Five verses found: faith, hope, love, peace, joy."}
+  ],
+  "mock_connector_responses": {
+    "bible_search": [{"ref": "Hebrews 11:1", "text": "Now faith is the substance of things hoped for"}]
+  },
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "tool_call_count", "target": "bible_search", "expected": 5},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM events WHERE action='repeat_hint'", "expected": 1},
+    {"type": "output_contains", "target": "output", "expected": "Five verses"}
+  ]
+}

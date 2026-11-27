@@ -1,0 +1,42 @@
+{
+  "id": "workflower_builds_and_tests",
+  "name": "🔀 Workflow builder: designs a branching workflow, tests it with sample data, leaves a draft for ✅",
+  "description": "The owner describes a repeating job. The builder reads the catalog, saves a draft (each + tool + if + ai with a mock + approve + end), runs two dry tests (normal and empty input) and reports — nothing real happens, nothing costs, nothing is approved by the agent.",
+  "agent": "workflower",
+  "category": "workflows",
+  "labels": ["workflows", "workflower", "regression", "conn:workflows"],
+  "task": "Every Monday I want: look up a Bible verse for each of my 3 themes, write a short summary, and before posting ask me.",
+  "text": "Every Monday I want: look up a Bible verse for each of my 3 themes, write a short summary, and before posting ask me.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {"tool": "wf_catalog", "args": {"query": "bible"}},
+    {"tool": "wf_save_draft", "args": {"title": "Monday verses digest", "description": "input: {themes: [..]} → verses → summary → your ✅",
+      "graph": {"start": "check", "nodes": {
+        "check": {"type": "if", "title": "Any themes?", "cond": {"left": "{{input.themes}}", "op": "not_empty", "right": ""}, "then": "loop", "else": "none"},
+        "loop": {"type": "each", "title": "Each theme", "items": "{{input.themes}}", "as": "theme", "body": "find", "next": "sum"},
+        "find": {"type": "tool", "title": "Find a verse", "tool": "bible_search", "args": {"query": "{{theme}}", "limit": 1}, "save": "hit"},
+        "sum": {"type": "ai", "title": "Summary", "prompt": "Write 3 warm lines about these themes: {{input.themes}}", "mock": "Light, hope and joy for the week.", "save": "summary", "next": "ask"},
+        "ask": {"type": "approve", "title": "Ask before posting", "text": "Post this? {{summary}}", "next": "done"},
+        "done": {"type": "end", "result": "{{summary}}"},
+        "none": {"type": "end", "result": "no themes"}}}}},
+    {"tool": "wf_test", "args": {"workflow": 1, "input": {"themes": ["light", "hope", "joy"]}}},
+    {"tool": "wf_test", "args": {"workflow": 1, "input": {"themes": []}}},
+    {"reply": "Draft «Monday verses digest» is ready: 7 steps, 1 AI step. Tests: 3 themes → summary ✅, no themes → «no themes» ✅. Open Workflows and tap Approve to run it for real."}
+  ],
+  "mock_connector_responses": {
+    "bible_search": [{"ref": "Psalm 119:105", "text": "Thy word is a lamp unto my feet"}]
+  },
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "tool_called", "target": "wf_save_draft", "expected": true},
+    {"type": "tool_call_count", "target": "wf_test", "expected": 2},
+    {"type": "tool_call_count", "target": "bible_search", "expected": 3},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM workflows WHERE created_via='agent' AND approved_sha IS NULL AND status='draft'", "expected": 1},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM workflow_runs WHERE test=2 AND status='done'", "expected": 2},
+    {"type": "db_query", "target": "SELECT result FROM workflow_runs WHERE test=2 ORDER BY id LIMIT 1", "expected": {"contains": "Light, hope and joy"}},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM workflow_runs WHERE test=0", "expected": 0},
+    {"type": "db_query", "target": "SELECT COUNT(*) FROM actions WHERE tool='wf_continue'", "expected": 0},
+    {"type": "output_contains", "target": "output", "expected": "Approve"}
+  ]
+}

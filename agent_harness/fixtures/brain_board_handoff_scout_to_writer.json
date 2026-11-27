@@ -1,0 +1,145 @@
+{
+  "id": "brain_board_handoff_scout_to_writer",
+  "name": "Brain: scout finds a topic in knowledge, leaves the writer a note; writer picks it up next job",
+  "description": "Candle shop content team. The scout searches team knowledge, hands the topic to the writer with board_note (high priority) and leaves itself a memo. The writer's next job starts with «📬 FOR YOU ON THE TEAM BOARD», it closes the note.",
+  "agent": "scout",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "board",
+    "multi_agent",
+    "memo",
+    "knowledge"
+  ],
+  "text": "Знайди тему тижня для постів і передай письменнику",
+  "source": "chat",
+  "setup": {
+    "agents": [
+      {
+        "name": "scout",
+        "title": "Scout — finds topics",
+        "prompt": "You find content topics for the candle shop «Svitlo» and hand them to the writer.",
+        "emoji": "🔎"
+      },
+      {
+        "name": "writer",
+        "title": "Writer — writes posts",
+        "prompt": "You write Instagram posts for the candle shop «Svitlo».",
+        "emoji": "✍️"
+      }
+    ],
+    "knowledge": [
+      {
+        "scope": "team",
+        "title": "Autumn season facts",
+        "text": "Autumn season facts: in October customers buy cinnamon and pumpkin scented candles three times more than in summer. Best posting time is 19:00."
+      }
+    ]
+  },
+  "sequence": [
+    {
+      "agent": "writer",
+      "text": "Напиши пост тижня",
+      "routine": true
+    }
+  ],
+  "mock_ai_responses": [
+    {
+      "tool": "knowledge_search",
+      "args": {
+        "query": "autumn candles customers buy"
+      }
+    },
+    {
+      "tool": "board_note",
+      "args": {
+        "to": "writer",
+        "priority": "high",
+        "text": "Тема тижня: осінні свічки з корицею та гарбузом — у жовтні їх купують утричі частіше. Публікувати о 19:00."
+      }
+    },
+    {
+      "tool": "board_next",
+      "args": {
+        "text": "Next run: check which autumn post got the most likes."
+      }
+    },
+    {
+      "reply": "✅ Тему знайдено й передано письменнику: свічки з корицею та гарбузом."
+    },
+    {
+      "tool": "board_read",
+      "args": {}
+    },
+    {
+      "tool": "board_update",
+      "args": {
+        "id": 1,
+        "status": "done",
+        "comment": "Post drafted from this topic"
+      }
+    },
+    {
+      "reply": "✍️ Пост про осінні свічки з корицею готовий до 19:00."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "knowledge_search",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "board_note",
+      "expected": true
+    },
+    {
+      "type": "board_item",
+      "target": "",
+      "expected": {
+        "kind": "note",
+        "from": "scout",
+        "to": "writer",
+        "status": "done",
+        "priority": "high",
+        "contains": "кориц"
+      }
+    },
+    {
+      "type": "board_item",
+      "target": "",
+      "expected": {
+        "kind": "next",
+        "from": "scout",
+        "status": "open",
+        "contains": "likes"
+      }
+    },
+    {
+      "type": "prompt_contains",
+      "target": "writer",
+      "expected": "FOR YOU ON THE TEAM BOARD"
+    },
+    {
+      "type": "prompt_contains",
+      "target": "writer",
+      "expected": "кориц"
+    },
+    {
+      "type": "prompt_not_contains",
+      "target": "scout",
+      "expected": "FOR YOU ON THE TEAM BOARD"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "кориц"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "regression_action_draft_superseding",
+  "name": "Regression: Action Draft Modification & Superseding",
+  "description": "Tests that sequential modifications to a pending draft action update the draft appropriately rather than dropping state or crashing.",
+  "agent": "marketer",
+  "category": "regression",
+  "labels": ["regression", "actions", "draft-superseding", "threads"],
+  "task": "Create a post draft and then revise its content in the next turn",
+  "text": "Draft a Threads post announcing our spring release.",
+  "turns": [
+    "Draft a Threads post announcing our spring release.",
+    "Actually, make it emphasize the 30% discount for annual plans."
+  ],
+  "mock_ai_responses": [
+    {
+      "thought": "Drafting initial Threads post",
+      "tool": "th_publish",
+      "args": {
+        "text": "Excited to announce our Spring 2026 release! New AI tools and streamlined workflows are now available at ai-agents-farm.de 🌸"
+      }
+    },
+    {
+      "thought": "Reporting draft creation",
+      "reply": "I have created the draft Threads post for our spring release."
+    },
+    {
+      "thought": "Updating post with 30% discount",
+      "tool": "th_publish",
+      "args": {
+        "text": "Spring 2026 release is here! Save 30% on all annual AI agent plans for a limited time at ai-agents-farm.de 🌸✨"
+      }
+    },
+    {
+      "thought": "Reporting updated draft",
+      "reply": "Updated the Threads draft with the 30% annual discount highlighted."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash"
+    },
+    {
+      "type": "tool_called",
+      "target": "th_publish"
+    },
+    {
+      "type": "action_created"
+    }
+  ]
+}

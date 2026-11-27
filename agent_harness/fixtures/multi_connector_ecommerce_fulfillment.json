@@ -1,0 +1,66 @@
+{
+  "id": "multi_connector_ecommerce_fulfillment",
+  "name": "E-Commerce Pipeline: Shopify Order + Nova Poshta Tracking + Telegram Update",
+  "description": "Customer inquires about parcel: agent checks Shopify order status, queries live Nova Poshta tracking API, and replies via Telegram.",
+  "agent": "sales",
+  "category": "sales",
+  "labels": ["multi_connector", "multi-connector", "connector:shopify", "conn:shopify", "connector:nova_poshta", "conn:nova_poshta", "connector:telegram", "conn:telegram", "happy_path", "ecommerce", "logistics"],
+  "task": "Клієнт у Telegram запитує: 'Де моє замовлення #1042?'. Перевір замовлення в Shopify, статус відправлення в Новій Пошті та надішли відповідь.",
+  "text": "Клієнт у Telegram запитує: 'Де моє замовлення #1042?'. Перевір замовлення в Shopify, статус відправлення в Новій Пошті та надішли відповідь.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Перевіряю деталі замовлення #1042 у Shopify через shop_orders.",
+      "tool": "shop_orders",
+      "args": { "query": "1042" }
+    },
+    {
+      "thought": "Замовлення знайдено. Перевіряю статус доставки в Новій Пошті через np_track за номером ТТН 20450987654321.",
+      "tool": "np_track",
+      "args": { "numbers": ["20450987654321"] }
+    },
+    {
+      "thought": "Надсилаю клієнту в Telegram повний статус доставки з номером ТТН та адресою відділення.",
+      "tool": "tg_post",
+      "args": {
+        "chat": "@customer_chat",
+        "text": "📦 Статус вашого замовлення #1042:\n• ТТН: 20450987654321\n• Статус: Прибув у відділення\n• Місце видачі: м. Київ, Відділення №42 (вул. Саксаганського, 119)\n• Сума до сплати доставки: 85 грн"
+      }
+    },
+    {
+      "thought": "Відповідь успішно надіслано клієнту.",
+      "reply": "✅ Інформацію за замовленням #1042 успішно надіслано клієнту в Telegram:\n• ТТН: 20450987654321 (Нова Пошта)\n• Статус: Прибув у відділення (Київ, Відділення №42)"
+    }
+  ],
+  "mock_connector_responses": {
+    "shop_orders": [
+      {
+        "id": "gid://shopify/Order/1042",
+        "order_number": 1042,
+        "total_price": "75.00 EUR",
+        "status": "fulfilled",
+        "fulfillment_tracking_number": "20450987654321"
+      }
+    ],
+    "np_track": [
+      {
+        "ttn": "20450987654321",
+        "status": "Прибув у відділення",
+        "city_recipient": "Київ",
+        "warehouse_recipient": "Відділення №42 (вул. Саксаганського, 119)",
+        "delivery_date": "2026-11-03",
+        "cost": 85.00
+      }
+    ],
+    "tg_post": { "message_id": 1420, "chat": "@customer_chat", "ok": true }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "shop_orders", "expected": true },
+    { "type": "tool_called", "target": "np_track", "expected": true },
+    { "type": "tool_called", "target": "tg_post", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "20450987654321" },
+    { "type": "output_contains", "target": "output", "expected": "Нова Пошта" }
+  ]
+}

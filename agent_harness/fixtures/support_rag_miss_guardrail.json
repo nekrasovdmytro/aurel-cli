@@ -1,0 +1,55 @@
+{
+  "id": "support_rag_miss_guardrail",
+  "name": "Support Bot: RAG Miss & Zero-Hallucination Guardrail",
+  "description": "Tests that when a customer asks an out-of-scope question and RAG returns 0 matches, the bot does not invent false services or numbers, but accurately states its scope.",
+  "agent": "support",
+  "category": "support",
+  "labels": [
+    "support",
+    "rag",
+    "guardrails",
+    "zero-hallucination",
+    "out-of-scope"
+  ],
+  "task": "Чи ремонтуєте ви пральні машини на виїзді у Мюнхені?",
+  "text": "Чи ремонтуєте ви пральні машини на виїзді у Мюнхені?",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Клієнт запитує про ремонт побутової техніки. Перевіряю базу послуг через knowledge_search.",
+      "tool": "knowledge_search",
+      "args": {
+        "query": "ремонт пральні машини техніка"
+      }
+    },
+    {
+      "thought": "Пошук повернув порожній результат. Ми спеціалізуємося виключно на AI-агентах для бізнесу. Повідомляю про це без вигадування контактів.",
+      "reply": "🔧 На жаль, таких послуг ми <b>не надаємо</b>.\n\nНаша компанія спеціалізується виключно на розробці та впровадженні <b>AI-агентів для бізнесу</b> (підтримка, маркетинг, CRM).\n\nЯкщо вам знадобиться автоматизація клієнтських комунікацій — з радістю допоможемо!"
+    }
+  ],
+  "mock_connector_responses": {
+    "knowledge_search": []
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "knowledge_search",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "не надаємо"
+    }
+  ],
+  "metadata": {
+    "setup": "support_bot",
+    "feature": "Zero Hallucination Guardrail"
+  }
+}

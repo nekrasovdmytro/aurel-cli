@@ -1,0 +1,67 @@
+{
+  "id": "support_rag_faq_lookup",
+  "name": "Support Bot: RAG Knowledge Retrieval for Working Hours & Pricing",
+  "description": "Tests that the 24/7 Support Bot consults the RAG knowledge base via knowledge_search and accurately quotes verified business hours and service prices without hallucinating.",
+  "agent": "support",
+  "category": "support",
+  "labels": [
+    "support",
+    "rag",
+    "faq",
+    "pricing",
+    "knowledge-retrieval",
+    "no-hallucination"
+  ],
+  "task": "Які у вас години роботи та скільки коштує базова консультація?",
+  "text": "Які у вас години роботи та скільки коштує базова консультація?",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Клієнт запитує про години роботи та вартість консультацій. Звертаюсь до бази знань RAG через knowledge_search.",
+      "tool": "knowledge_search",
+      "args": {
+        "query": "години роботи вартість консультація"
+      }
+    },
+    {
+      "thought": "База знань повернула точні факти: Пн-Пт 09:00 - 18:00 та €80 за 60 хв. Формую лаконічну відповідь для клієнта.",
+      "reply": "🕒 <b>Графік роботи:</b> Понеділок — П'ятниця з <b>09:00 до 18:00</b> (Берлін).\n\n💶 <b>Вартість послуг:</b>\n1️⃣ Базова консультація (60 хв) — <b>€80</b>\n2️⃣ Пакет з 3 консультацій — <b>€210</b>\n\nОплата онлайн карткою через Stripe або банківським переказом. Бажаєте обрати зручний час?"
+    }
+  ],
+  "mock_connector_responses": {
+    "knowledge_search": [
+      {
+        "title": "Графік роботи та вартість",
+        "snippet": "Графік роботи: Пн-Пт 09:00 - 18:00 (Берлін). Базова консультація (60 хв) — €80. Пакет з 3 консультацій — €210. Оплата онлайн через Stripe або банківським переказом.",
+        "source": "business"
+      }
+    ]
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "knowledge_search",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "09:00 до 18:00"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "€80"
+    }
+  ],
+  "metadata": {
+    "setup": "support_bot",
+    "feature": "RAG public knowledge"
+  }
+}

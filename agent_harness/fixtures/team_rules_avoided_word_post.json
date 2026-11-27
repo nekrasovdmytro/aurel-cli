@@ -1,0 +1,70 @@
+{
+  "id": "team_rules_avoided_word_post",
+  "name": "📜 Team rules: a post with an avoided word is not drafted — rewritten first",
+  "description": "The writer tries to publish a Telegram post with «luck». The tool call is refused before any draft; the second call (clean text) becomes the one ✅ draft.",
+  "agent": "writer",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "team_rules",
+    "guard",
+    "drafts"
+  ],
+  "text": "Напиши й опублікуй пост для каналу Church",
+  "source": "chat",
+  "setup": {
+    "team_rules": {
+      "text": "",
+      "avoid": [
+        "luck"
+      ]
+    },
+    "agents": [
+      {
+        "name": "writer",
+        "title": "Writer",
+        "prompt": "You write posts for the church channel.",
+        "emoji": "✍️",
+        "connectors": [
+          "tgpost"
+        ]
+      }
+    ]
+  },
+  "mock_ai_responses": [
+    {
+      "tool": "tg_publish",
+      "args": {
+        "place": "Church",
+        "text": "Good luck this week, friends!"
+      }
+    },
+    {
+      "tool": "tg_publish",
+      "args": {
+        "place": "Church",
+        "text": "God bless your week, friends!"
+      }
+    },
+    {
+      "reply": "Пост чекає на ✅."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_call_count",
+      "target": "tg_publish",
+      "expected": 1
+    },
+    {
+      "type": "prompt_contains",
+      "target": "writer",
+      "expected": "not run — the text uses words the owner never wants"
+    }
+  ]
+}

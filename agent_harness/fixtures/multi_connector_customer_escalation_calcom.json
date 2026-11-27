@@ -1,0 +1,52 @@
+{
+  "id": "multi_connector_customer_escalation_calcom",
+  "name": "Support Escalation: CRM Search + Cal.com Booking Link + CRM Escalation",
+  "description": "Customer asks custom legal compliance question not found in CRM cards: agent searches CRM history, retrieves Cal.com event link, and logs escalation in CRM.",
+  "agent": "sales",
+  "category": "support",
+  "labels": ["multi_connector", "multi-connector", "connector:sales", "conn:sales", "connector:calcom", "conn:calcom", "happy_path", "support", "escalation"],
+  "task": "Клієнт запитує: 'Які умови індивідуального SLA та відповідальності за GDPR при переході на Enterprise?'. Перевір історію в CRM, надай посилання на зустріч у Cal.com та зафіксуй ескалацію в CRM.",
+  "text": "Клієнт запитує: 'Які умови індивідуального SLA та відповідальності за GDPR при переході на Enterprise?'. Перевір історію в CRM, надай посилання на зустріч у Cal.com та зафіксуй ескалацію в CRM.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Шукаю інформацію про індивідуальний SLA та GDPR у CRM через crm_search.",
+      "tool": "crm_search",
+      "args": { "query": "індивідуальний SLA GDPR Enterprise умови" }
+    },
+    {
+      "thought": "Індивідуальні умови не зафіксовані. Отримую посилання на зустріч у Cal.com через cal_event_types.",
+      "tool": "cal_event_types",
+      "args": {}
+    },
+    {
+      "thought": "Фіксую ескалацію клієнта в CRM через crm_update.",
+      "tool": "crm_update",
+      "args": {
+        "contact_id": 1,
+        "stage": "lead",
+        "note": "Запит щодо індивідуального Enterprise SLA та GDPR відповідальності"
+      }
+    },
+    {
+      "thought": "Відповідаю клієнту з повагою, пропонуючи прямий дзвінок з керівником та повідомляючи про передачу тікета.",
+      "reply": "Дякуємо за запитання! Питання індивідуального Enterprise SLA та юридичних умов GDPR узгоджуються напряму з керівництвом.\n\n• Тікет зафіксовано в CRM (#1)\n• Ви можете обрати зручний час для 15-хвилинного дзвінка: https://cal.com/owner/ai-strategy"
+    }
+  ],
+  "mock_connector_responses": {
+    "crm_search": [],
+    "cal_event_types": [
+      { "id": 8901, "title": "Стратегічна сесія AI", "link": "https://cal.com/owner/ai-strategy" }
+    ],
+    "crm_update": { "ok": true, "contact_id": 1, "stage": "lead" }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "crm_search", "expected": true },
+    { "type": "tool_called", "target": "cal_event_types", "expected": true },
+    { "type": "tool_called", "target": "crm_update", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "cal.com" },
+    { "type": "output_contains", "target": "output", "expected": "CRM" }
+  ]
+}

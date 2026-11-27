@@ -1,0 +1,76 @@
+{
+  "id": "multi_agent_boss_to_creator",
+  "name": "Multi-Agent Collaboration: Boss Delegates Post to Marketer",
+  "description": "Tests multi-agent delegation flow: Boss hands high-level request to Marketer, Marketer auto-splits and drafts Threads post, Boss verifies and returns summary.",
+  "agent": "boss",
+  "category": "multi_agent",
+  "labels": [
+    "auto-split",
+    "boss",
+    "collaboration",
+    "delegation",
+    "long-text",
+    "multi-agent"
+  ],
+  "task": "Підготуй детальний огляд нашого оновлення для Threads і передай на узгодження",
+  "text": "Підготуй детальний огляд нашого оновлення для Threads і передай на узгодження",
+  "images": [],
+  "source": "chat",
+  "routine": false,
+  "connector_mode": "happy",
+  "error_tools": [],
+  "mock_ai_responses": [
+    {
+      "thought": "Це задача зі створення контенту та публікації у Threads. Делегую її спеціалісту — Маркетологу.",
+      "delegate": "marketer",
+      "task": "Створи детальний огляд оновлення AI Agents Farm для Threads з трьома пунктами: авто-розбиття постів, захищене видалення медіа та спільна пам'ять завдань."
+    },
+    {
+      "thought": "Маркетолог генерує текст для Threads понад 500 символів.",
+      "tool": "th_publish",
+      "args": {
+        "text": "🚀 Масштабне оновлення екосистеми AI Agents Farm: надійність та пам'ять!\n\nМи впровадили 3 фундаментальні покращення:\n\n1️⃣ Програмний Auto-Splitting у Threads: тексти будь-якої довжини більше не крашать систему при натисканні Confirm. Перший пост публікується з медіа, решта — послідовними реплаями зі збереженням посилань та абзаців.\n\n2️⃣ Task & Project Memory: спільний шар довготривалої пам'яті для всієї команди агентів. Усі створені чернетки, опубліковані лінки та помилки фіксуються в SQLite і доступні для пошуку.\n\n3️⃣ Безпечне керування асетами: відкликання публічних лінків відокремлено від видалення файлів з диска, із захистом активних чернеток."
+      }
+    },
+    {
+      "thought": "Чернетку створено.",
+      "reply": "Чернетку посту створено."
+    },
+    {
+      "thought": "Маркетолог створив чернетку посту у Threads із авто-розбиттям. Формую фінальну відповідь користувачу.",
+      "reply": "Маркетолог підготував детальний огляд для Threads! Завдяки Auto-Splitting текст понад 500 символів акуратно розбито на тред, а чернетка чекає на ваше підтвердження ✅."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "action_created",
+      "target": "th_publish",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "th_publish",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "маркетолог"
+    },
+    {
+      "type": "action_status",
+      "target": "actions.status",
+      "expected": "done"
+    }
+  ],
+  "metadata": {
+    "category": "multi_agent",
+    "collaboration": "boss -> marketer"
+  }
+}

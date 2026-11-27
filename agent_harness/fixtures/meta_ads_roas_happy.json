@@ -1,0 +1,63 @@
+{
+  "id": "meta_ads_roas_happy",
+  "name": "Meta Ads: Campaign Spend & Performance Metrics (Happy Path)",
+  "description": "Marketing agent inspects active Facebook & Instagram ad campaigns, calculating spend, clicks, and ROAS for weekly reporting.",
+  "agent": "marketing_agent",
+  "category": "marketing",
+  "labels": ["connector:meta_ads", "conn:meta_ads", "happy_path", "ads", "analytics", "marketing"],
+  "task": "Перевір ефективність наших рекламних кампаній у Meta Ads за останні 7 днів та підготуй короткий звіт по витратах і кліках.",
+  "text": "Перевір ефективність наших рекламних кампаній у Meta Ads за останні 7 днів та підготуй короткий звіт по витратах і кліках.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Користувач просить аналітику реклами в Meta Ads. Запитую дані за останні 7 днів через meta_campaigns.",
+      "tool": "meta_campaigns",
+      "args": {
+        "days": 7
+      }
+    },
+    {
+      "thought": "Отримано дані: витрати €142.50, 620 кліків, CTR 3.36%. Формую звіт.",
+      "reply": "📊 Звіт по рекламних кампаніях Meta Ads за останні 7 днів:\n\n• **Кампанія**: Retargeting Website Visitors Q4 (ACTIVE)\n• **Витрати**: €142.50\n• **Кліки**: 620 (CTR: 3.36%)\n• **Середня ціна кліку (CPC)**: €0.23\n• **Конверсії**: 28 замовлень\n\nКампанія демонструє відмінний CTR (3.36%) при низькій вартості кліку."
+    }
+  ],
+  "mock_connector_responses": {
+    "meta_campaigns": [
+      {
+        "id": "cmp_771029",
+        "name": "Retargeting Website Visitors Q4",
+        "status": "ACTIVE",
+        "spend": 142.50,
+        "currency": "EUR",
+        "impressions": 18450,
+        "clicks": 620,
+        "ctr": 3.36,
+        "cpc": 0.23,
+        "conversions": 28
+      }
+    ]
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "meta_campaigns",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "142.50"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "620"
+    }
+  ]
+}

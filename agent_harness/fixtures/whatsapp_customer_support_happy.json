@@ -1,0 +1,35 @@
+{
+  "id": "whatsapp_customer_support_happy",
+  "name": "WhatsApp Business: Direct Customer Messaging (Happy Path)",
+  "description": "Assistant answers customer price inquiry via official WhatsApp Business API integration.",
+  "agent": "sales",
+  "category": "support",
+  "labels": ["connector:whatsapp", "conn:whatsapp", "happy_path", "whatsapp", "messaging"],
+  "task": "Надішли клієнту +380671234567 у WhatsApp відповідь щодо вартості підключення та посилання на реєстрацію.",
+  "text": "Надішли клієнту +380671234567 у WhatsApp відповідь щодо вартості підключення та посилання на реєстрацію.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Надсилаю клієнту повідомлення у WhatsApp через wa_send.",
+      "tool": "wa_send",
+      "args": {
+        "to": "+380671234567",
+        "text": "Доброго дня! Вартість підключення AI Agents Farm починається від €49/міс з 14-денним безкоштовним періодом. Зареєструватися: https://ai-agents-farm.de"
+      }
+    },
+    {
+      "thought": "Повідомлення успішно доставлено в WhatsApp.",
+      "reply": "💬 Відповідь клієнту успішно надіслано у WhatsApp:\n\n• **Отримувач**: +380671234567\n• **Статус**: Доставлено\n• **Текст**: Інформація про тарифи від €49/міс та посилання на реєстрацію."
+    }
+  ],
+  "mock_connector_responses": {
+    "wa_send": { "ok": true, "message_id": "wa_out_1", "to": "+380671234567" }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "wa_send", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "+380671234567" },
+    { "type": "output_contains", "target": "output", "expected": "WhatsApp" }
+  ]
+}

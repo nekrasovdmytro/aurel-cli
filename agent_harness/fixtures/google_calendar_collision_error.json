@@ -1,0 +1,46 @@
+{
+  "id": "google_calendar_collision_error",
+  "name": "Google Calendar: Time Slot Collision / API Error (Error Path)",
+  "description": "Simulates calendar API returning error or slot conflict when attempting to book an already occupied slot.",
+  "agent": "business_assistant",
+  "category": "support",
+  "labels": ["connector:google", "conn:google", "error_path", "resilience", "calendar", "google", "error_handling"],
+  "task": "Заплануй консультацію на завтра об 11:00.",
+  "text": "Заплануй консультацію на завтра об 11:00.",
+  "source": "chat",
+  "connector_mode": "error",
+  "error_tools": ["calendar_create"],
+  "mock_ai_responses": [
+    {
+      "thought": "Пробую забронювати консультацію на 11:00 через calendar_create.",
+      "tool": "calendar_create",
+      "args": {
+        "title": "Консультація",
+        "start": "2026-11-04T11:00:00+01:00",
+        "end": "2026-11-04T12:00:00+01:00"
+      }
+    },
+    {
+      "thought": "Календар повернув помилку конфлікту слотів. Пропоную альтернативний час.",
+      "reply": "⚠️ Не вдалося забронювати зустріч у Google Calendar: сервіс тимчасово недоступний або вказаний час конфліктує з іншою подією. Пропоную перевірити вільні вікна або обрати альтернативний час (наприклад, 14:00 чи 16:30)."
+    }
+  ],
+  "mock_connector_responses": {},
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "calendar_create",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Google Calendar"
+    }
+  ]
+}

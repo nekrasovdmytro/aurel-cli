@@ -1,0 +1,27 @@
+{
+  "id": "coach_reviews_team",
+  "name": "🩺 Coach: how the team works and the one change that helps most",
+  "description": "The coach reads every agent's numbers (coach_overview), looks closer at the weakest one (coach_agent) and explains in plain words — it never changes settings itself.",
+  "agent": "coach",
+  "category": "productivity",
+  "labels": ["connector:coach", "conn:coach", "agents", "happy_path"],
+  "task": "How are my agents doing?",
+  "text": "How are my agents doing?",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {"tool": "coach_overview", "args": {"days": 7}},
+    {"tool": "coach_agent", "args": {"agent": "marketer"}},
+    {"reply": "📊 The team: 21 jobs, 86% finished well, $0.31.\n🟡 Marketer: 3 of 6 jobs hit the step limit (job #412) — turn on plan mode: chat → Marketer ⋯ → Coach → Apply."}
+  ],
+  "mock_connector_responses": {
+    "coach_overview": {"total": {"jobs": 21, "ok_pct": 86, "cost": 0.31}, "agents": [{"name": "marketer", "jobs": 6, "ok_pct": 50, "health": "warn", "issue": "3 of 6 jobs hit the step limit"}]},
+    "coach_agent": {"agent": "marketer", "numbers": {"jobs": 6, "ok_pct": 50, "at_limit": 3}, "findings": [{"level": "warn", "fix": "steps", "text": "3 of 6 jobs hit the step limit"}], "jobs": [{"id": 412}]}
+  },
+  "assertions": [
+    {"type": "no_crash", "target": "runtime", "expected": true},
+    {"type": "tool_called", "target": "coach_overview", "expected": true},
+    {"type": "tool_called", "target": "coach_agent", "expected": true},
+    {"type": "output_contains", "target": "output", "expected": "plan mode"}
+  ]
+}

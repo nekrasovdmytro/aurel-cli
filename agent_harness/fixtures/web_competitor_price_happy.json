@@ -1,0 +1,56 @@
+{
+  "id": "web_competitor_price_happy",
+  "name": "Web: Competitor Market Pricing Research (Happy Path)",
+  "description": "Agent searches the web for current market pricing of AI automation agencies and prepares a structured comparative breakdown.",
+  "agent": "researcher",
+  "category": "research",
+  "labels": ["connector:web", "conn:web", "happy_path", "web", "market_research", "search"],
+  "task": "Знайди в інтернеті актуальні ціни на послуги впровадження AI-агентів для малого бізнесу в Німеччині та підсумуй середній чек.",
+  "text": "Знайди в інтернеті актуальні ціни на послуги впровадження AI-агентів для малого бізнесу в Німеччині та підсумуй середній чек.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Шукаю актуальні ціни на AI-агентів для бізнесу в Німеччині через інструмент web_search.",
+      "tool": "web_search",
+      "args": {
+        "query": "AI agents small business pricing Germany retainer"
+      }
+    },
+    {
+      "thought": "Знайдено інформацію про ринкові ставки від €500 до €1500. Формую підсумок для керівництва.",
+      "reply": "🔎 Аналіз ринкових цін на впровадження AI-агентів для бізнесу в Німеччині (2026):\n\n• **Базове налаштування / інтеграція**: €500 – €1,500 (разово)\n• **Щомісячний супровід / підписка**: €150 – €600/місяць\n• **Середній пакетний чек для малого бізнесу**: близько **€1,200 + €250/міс** за підтримку\n\nНаша цінова політика AI Agents Farm (€49 – €199/міс) є значно доступнішою за класичні агенції."
+    }
+  ],
+  "mock_connector_responses": {
+    "web_search": [
+      {
+        "title": "AI Agent Implementation Pricing 2026",
+        "link": "https://example.com/ai-pricing-de",
+        "snippet": "Basic bot setup starts at €500-€1,500. Monthly maintenance and autonomous workflow subscriptions range from €150 to €600/month."
+      }
+    ]
+  },
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "tool_called",
+      "target": "web_search",
+      "expected": true
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "500"
+    },
+    {
+      "type": "output_contains",
+      "target": "output",
+      "expected": "Німеччині"
+    }
+  ]
+}

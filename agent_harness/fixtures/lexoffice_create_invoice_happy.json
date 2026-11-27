@@ -1,0 +1,43 @@
+{
+  "id": "lexoffice_create_invoice_happy",
+  "name": "Lexware Office: Generate B2B Invoice Draft (Happy Path)",
+  "description": "Assistant creates compliant German B2B invoice draft in Lexware Office with customer details and line items.",
+  "agent": "sales",
+  "category": "sales",
+  "labels": ["connector:lexoffice", "conn:lexoffice", "happy_path", "lexoffice", "finance", "invoicing"],
+  "task": "Створи чернетку рахунку в Lexware Office для клієнта 'Lindgren Design UG' на суму €1,200 за розробку AI-агентів.",
+  "text": "Створи чернетку рахунку в Lexware Office для клієнта 'Lindgren Design UG' на суму €1,200 за розробку AI-агентів.",
+  "source": "chat",
+  "connector_mode": "happy",
+  "mock_ai_responses": [
+    {
+      "thought": "Створюю чернетку рахунку в Lexware Office через lx_create_invoice.",
+      "tool": "lx_create_invoice",
+      "args": {
+        "name": "Lindgren Design UG",
+        "items": [
+          { "name": "Розробка та конфігурація автономних AI-агентів", "unit_price_net": 1200.00, "quantity": 1 }
+        ]
+      }
+    },
+    {
+      "thought": "Рахунок створено. Формую підсумкове повідомлення з номером документа.",
+      "reply": "🧾 Чернетку рахунку успішно створено в Lexware Office:\n\n• **Номер**: RE-2026-101\n• **Контрагент**: Lindgren Design UG\n• **Сума**: €1,200.00\n• **Статус**: draft (готовий до фіналізації в панелі)"
+    }
+  ],
+  "mock_connector_responses": {
+    "lx_create_invoice": {
+      "id": "lx_inv_101",
+      "voucher_number": "RE-2026-101",
+      "total_gross": 1200.00,
+      "status": "draft",
+      "link": "https://app.lexoffice.de/invoices/101"
+    }
+  },
+  "assertions": [
+    { "type": "no_crash", "target": "runtime", "expected": true },
+    { "type": "tool_called", "target": "lx_create_invoice", "expected": true },
+    { "type": "output_contains", "target": "output", "expected": "RE-2026-101" },
+    { "type": "output_contains", "target": "output", "expected": "Lexware Office" }
+  ]
+}

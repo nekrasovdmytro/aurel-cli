@@ -1,0 +1,88 @@
+{
+  "id": "brain_group_pinned_rule",
+  "name": "Brain: a pinned group rule reaches every group member, not others",
+  "description": "Kitchen group (chef manager, baker). The chef pinned an allergen rule for the group. The baker sees it in every job; the cashier (not in the group) never does.",
+  "agent": "baker",
+  "category": "brain",
+  "labels": [
+    "brain",
+    "groups",
+    "board",
+    "pinned"
+  ],
+  "text": "Новий рецепт: медовик",
+  "source": "chat",
+  "setup": {
+    "agents": [
+      {
+        "name": "chef",
+        "title": "Chef",
+        "prompt": "You lead the kitchen.",
+        "emoji": "👨‍🍳"
+      },
+      {
+        "name": "baker",
+        "title": "Baker",
+        "prompt": "You create recipes.",
+        "emoji": "🥐"
+      },
+      {
+        "name": "cashier",
+        "title": "Cashier",
+        "prompt": "You check the till.",
+        "emoji": "💶"
+      }
+    ],
+    "groups": [
+      {
+        "name": "Kitchen",
+        "emoji": "🍳",
+        "manager": "chef",
+        "members": [
+          "baker"
+        ]
+      }
+    ],
+    "board": [
+      {
+        "kind": "note",
+        "to": "group:Kitchen",
+        "from": "chef",
+        "priority": "pin",
+        "body": "Allergen rule: every new recipe lists nuts, gluten and milk on the label."
+      }
+    ]
+  },
+  "sequence": [
+    {
+      "agent": "cashier",
+      "text": "Перевір каси за день",
+      "routine": true
+    }
+  ],
+  "mock_ai_responses": [
+    {
+      "reply": "🍯 Медовик: на етикетці — глютен, молоко, горіхи немає."
+    },
+    {
+      "reply": "💶 Каса зійшлася."
+    }
+  ],
+  "assertions": [
+    {
+      "type": "no_crash",
+      "target": "runtime",
+      "expected": true
+    },
+    {
+      "type": "prompt_contains",
+      "target": "baker",
+      "expected": "Allergen rule"
+    },
+    {
+      "type": "prompt_not_contains",
+      "target": "cashier",
+      "expected": "Allergen rule"
+    }
+  ]
+}
