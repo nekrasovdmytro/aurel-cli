@@ -143,8 +143,8 @@ aurel setup undo <backup-id>            # put it back
 | `aurel/farmlink.py` | connects a computer to a workspace (signed, local-only tools) |
 | `kit/` | the guide Claude reads to set up a workspace + an example setup |
 | `agent_harness/` | a deterministic, zero-cost test harness for the workspace's agents (developer tool, not installed) |
-| `scripts/` | `install.sh`, `test-install.sh`, `brew-formula.sh`, `secret-scan.sh`, `sync-from-farm.sh` |
-| `docs/` | [DESIGN-0.2](docs/DESIGN-0.2.md) (how it is built and why), [INSTALL](docs/INSTALL.md), [RELEASING](docs/RELEASING.md), [ORIGIN](docs/ORIGIN.md) |
+| `scripts/` | `install.sh`, `test-install.sh`, `brew-formula.sh`, `secret-scan.sh`, `sync-from-farm.sh`, `e2e/` (end-to-end against a real workspace) |
+| `docs/` | [DESIGN-0.2](docs/DESIGN-0.2.md) (how it is built and why), [INSTALL](docs/INSTALL.md), [RELEASING](docs/RELEASING.md), [E2E](docs/E2E.md), [ORIGIN](docs/ORIGIN.md) |
 
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · changes: [CHANGELOG.md](CHANGELOG.md) · roadmap: [PLAN.md](PLAN.md) ·
 licence: [MIT](LICENSE).

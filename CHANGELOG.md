@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org); dates are UTC.
 
+## Unreleased
+
+- End-to-end tests against a real Aurel workspace: `scripts/e2e/local.py` (throwaway workspace, fake connection, draft →
+  owner's ✅ → sent) and `scripts/e2e/live.py` (read-only smoke, lists tools only) — [docs/E2E.md](docs/E2E.md).
+
 ## 0.2.0 — 2026-11-27
 
 The interactive agent harness.

@@ -14,7 +14,8 @@ scripts/secret-scan.sh                                      # before every commi
 ```
 
 `scripts/test-install.sh` (needs `pip install build`) builds the wheel and installs it with the curl installer and pipx in a temp
-folder — run it when you touch packaging.
+folder — run it when you touch packaging. `scripts/e2e/local.py` runs the real aurel against a throwaway bots_farm
+workspace (draft → owner's ✅ → sent) — run it when you touch the workspace tools, the loop or the REPL ([docs/E2E.md](docs/E2E.md)).
 
 ## The rules of the code
 
