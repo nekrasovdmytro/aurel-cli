@@ -9,6 +9,8 @@ Workspace: **https://YOUR-WORKSPACE**
 1. The owner opens the panel → **API** → **New key**, access **manage** (needed to change the setup; «tasks» = run jobs only).
 2. One of these:
    - Terminal: `python3 aurel.py login https://YOUR-WORKSPACE` (key asked hidden, kept in the macOS Keychain or `~/.aurel`, mode 600).
+     If `aurel` is installed (`brew install nekrasovdmytro/aurel/aurel` · `pipx install git+https://github.com/nekrasovdmytro/aurel-cli`),
+     use `aurel …` wherever this guide says `python3 aurel.py …` / `aurel …`.
    - MCP: `claude mcp add --transport http aurel https://YOUR-WORKSPACE/v1/mcp --header "Authorization: Bearer <key>"`
      → tools `setup_get`, `setup_plan`, `setup_apply`, `setup_undo`, `list_agents`, `give_task`, `chat_with_agent`, `run_workflow`.
    - Plain HTTP: header `Authorization: Bearer <key>` on `https://YOUR-WORKSPACE/v1/...`
