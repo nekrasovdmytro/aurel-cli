@@ -4,6 +4,19 @@ All notable changes. Versions follow [semantic versioning](https://semver.org); 
 
 ## Unreleased
 
+## 0.2.1 — 2026-11-27
+
+### Added
+- `aurel login` signs in like `gh auth login`: it prints a short code and opens the workspace panel; you check the code, pick
+  one plain access («Use agents and tools», «Also change setup» or «Read only») and approve. The key comes straight back to the
+  terminal (never through the browser) and each computer gets its own key you can switch off in the panel. Needs a workspace
+  with pairing; older workspaces fall back to a pasted key.
+- `aurel login --key` pastes a key instead (servers without a browser) and says exactly where in the panel to make it;
+  `--device NAME`, `--no-browser` (also off over SSH or with `AUREL_NO_BROWSER=1`).
+
+### Changed
+- Messages about a key without connection tools / workspace AI now say: run `aurel login` again and pick «Use agents and tools».
+
 - End-to-end tests against a real Aurel workspace: `scripts/e2e/local.py` (throwaway workspace, fake connection, draft →
   owner's ✅ → sent) and `scripts/e2e/live.py` (read-only smoke, lists tools only) — [docs/E2E.md](docs/E2E.md).
 - A daily `published` workflow installs the released aurel via curl, pipx and the Homebrew tap and checks `aurel --version`.

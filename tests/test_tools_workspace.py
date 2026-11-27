@@ -85,7 +85,7 @@ def test_big_catalog_loads_lazily(fake, monkeypatch):
 def test_key_without_tools_capability(fake):
     fake(caps=())
     reg, line = workspace.session_registry()
-    assert line.startswith("workspace tools off:") and "🧰 Connection tools" in line
+    assert line.startswith("workspace tools off:") and "Use agents and tools" in line
     assert not [n for n in reg.names() if n.startswith("ws")] and reg.workspace.error
 
 

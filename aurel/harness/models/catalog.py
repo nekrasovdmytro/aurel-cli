@@ -39,7 +39,7 @@ def workspace() -> Entry:
     try:
         data = cli.call("GET", "/v1/llm/models", timeout=8, url=url, key=key) or {}
     except cli.ApiError as e:
-        why = ("the key may not use the workspace's AI — tick «🧠 AI from the workspace» on it (panel → 🔑 API)"
+        why = ("the key may not use the workspace's AI — run aurel login again and pick «Use agents and tools»"
                if e.status in (401, 403) else f"{e.status}: {e.detail}")
         return Entry("workspace", False, f"{url}: {why}")
     except OSError as e:

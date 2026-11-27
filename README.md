@@ -22,6 +22,11 @@ aurel keys set anthropic                                 # or your own key: anth
 ollama pull qwen3:8b                                     # or a local model (Ollama / LM Studio), nothing leaves the computer
 ```
 
+`aurel login` works like `gh auth login`: it prints a short code and opens your workspace panel; you check the code, pick
+what this computer may do («Use agents and tools» is the usual choice) and approve. The key comes straight back to the terminal,
+never through the browser, and each computer gets its own key you can switch off in the panel. On a server without a browser:
+`aurel login <URL> --key` and paste a key from the panel (API → Connect the aurel CLI → «Make a key to paste»).
+
 `aurel doctor` checks the whole setup and says what to do about anything missing.
 
 ## What it can do
@@ -97,7 +102,7 @@ OpenAI) → Ollama / LM Studio on this computer.
 
 | command | what |
 |---|---|
-| `aurel login [URL] [--name N]` · `aurel use N` · `aurel workspaces` | connect workspaces (key: panel → 🔑 API), switch between them |
+| `aurel login [URL] [--name N]` · `aurel use N` · `aurel workspaces` | connect workspaces (a code you approve in the panel · `--key` to paste one), switch between them |
 | `aurel status` · `aurel agents` · `aurel models --workspace` | what is in the workspace |
 | `aurel task "…" [--agent A] [--wait 60]` · `aurel chat [AGENT]` | give an agent a job, talk to one |
 | `aurel approvals` | drafts waiting for ✅ |

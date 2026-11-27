@@ -56,7 +56,7 @@ class Workspace:
         try:
             data = self.get("/v1/tools") or {}
         except cli.ApiError as e:
-            self.error = ("this key can't use connection tools — tick «🧰 Connection tools» for it in the panel → 🔑 API"
+            self.error = ("this key can't use connection tools — run aurel login again and pick «Use agents and tools»"
                           if e.status == 403 else "the workspace is paused" if e.status == 423 else reason(e) if e.status else str(e))
             return False
         except OSError as e:

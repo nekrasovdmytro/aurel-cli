@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """aurel — control your Aurel workspace (AI Agents Farm) from the terminal, from Claude Code or from any agent harness.
 
-One file, Python 3.8+, no packages. Keys never go into shell history: `aurel login` asks for them hidden and keeps them in the
-macOS Keychain (elsewhere: ~/.aurel/config.json, mode 600).
+One file, Python 3.8+, no packages. Keys never go into shell history or the browser: `aurel login` pairs with the workspace
+(or asks for a pasted key, hidden) and keeps them in the macOS Keychain (elsewhere: ~/.aurel/config.json, mode 600).
 
-  aurel login [URL] [--name NAME]     connect a workspace (key: panel → API → new key, access «manage» to change the setup)
+  aurel login [URL] [--name NAME]     connect a workspace: shows a code, you approve it in the panel (the browser opens),
+                                      the key comes back to this terminal only · --key: paste a key instead (no browser there)
   aurel use NAME · aurel workspaces   switch between connected workspaces
   aurel status                        the workspace, the key, agents, connections
   aurel setup export [FILE]           the whole setup as JSON (business, models, agents, access, hand-offs, routines) + options
@@ -37,7 +38,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 HOME = Path(os.environ.get("AUREL_HOME") or Path.home() / ".aurel")
 CFG = HOME / "config.json"
 MAC = platform.system() == "Darwin"
@@ -107,8 +108,10 @@ def call(method: str, path: str, body=None, timeout: int = 120, url: str = "", k
         url, key, _ = current()
     data = json.dumps(body).encode() if body is not None else None
     for attempt in range(4):                       # 429 / 502-504 → wait and try again; anything else is reported as is
-        req = urllib.request.Request(url + path, method=method, data=data, headers={
-            "Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": f"aurel-cli/{VERSION}"})
+        hdr = {"Content-Type": "application/json", "User-Agent": f"aurel-cli/{VERSION}"}
+        if key:
+            hdr["Authorization"] = "Bearer " + key
+        req = urllib.request.Request(url + path, method=method, data=data, headers=hdr)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 raw = r.read()
@@ -138,23 +141,93 @@ def show(x) -> None:
 
 # ───────────────────────────── commands ─────────────────────────────
 
-def c_login(a: list) -> None:
-    url = next((x for x in a if x.startswith("http")), "") or input("Workspace address (https://…): ").strip()
-    url = url.rstrip("/")
-    name = opt(a, "--name") or url.split("//")[-1].split(".")[0]
-    print("Create a key in your workspace: panel → API → New key (access «manage» lets Claude change the setup).")
-    key = getpass.getpass("Paste the key (hidden): ").strip()
-    try:
-        me = call("GET", "/v1", url=url, key=key)
-    except ApiError as e:
-        die(f"✗ The workspace didn't accept this key — {e}")
+ACCESS = {"tasks": "Use agents and tools", "manage": "Also change setup", "read": "Read only", "chat": "Customer chat only"}
+
+
+def _device() -> str:
+    n = platform.node() or "a computer"
+    return (n[:-6] if n.endswith(".local") else n)[:60]
+
+
+def _browser_ok() -> bool:
+    if os.environ.get("AUREL_NO_BROWSER") or os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_TTY"):
+        return False
+    return MAC or os.name == "nt" or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+def _save_login(url: str, name: str, key: str, me: dict) -> None:
     key_set(name, key)
     c = cfg()
     c["workspaces"].setdefault(name, {})["url"] = url
     c["current"] = name
     save_cfg(c)
-    sc = (me.get("key") or {}).get("scope") or me.get("scope") or "?"
-    print(f"✓ Connected «{name}» ({url}) · key access: {sc}")
+    k = me["key"] if isinstance(me.get("key"), dict) else me
+    sc = k.get("scope") or me.get("scope") or "?"
+    caps = " + " + ", ".join(k.get("caps") or []) if k.get("caps") else ""
+    print(f"✓ Connected «{name}» ({url}) · access: {ACCESS.get(sc, sc)} ({sc}{caps})")
+
+
+def _login_key(url: str, name: str) -> None:
+    """Paste a key made in the panel — for computers without a browser, or workspaces without pairing."""
+    print(f"Make a key: open {url}/#/cli → «No browser on that computer? Make a key to paste» →")
+    print("pick «Use agents and tools» (or «Also change setup» to let aurel change agents and workflows) → Make the key.")
+    key = getpass.getpass("Paste the key (hidden): ").strip()
+    try:
+        me = call("GET", "/v1", url=url, key=key)
+    except ApiError as e:
+        die(f"✗ The workspace didn't accept this key — {e}")
+    _save_login(url, name, key, me)
+
+
+def _login_pair(url: str, name: str, a: list) -> bool:
+    """Device pairing like `gh auth login`: a code here, approve in the panel, the key comes back to this terminal only.
+    False → the workspace is too old for pairing (paste a key instead)."""
+    try:
+        p = call("POST", "/v1/cli/pair", {"device": opt(a, "--device") or _device()}, url=url, key="")
+    except ApiError as e:
+        if e.status in (404, 405):
+            return False
+        die(f"✗ Couldn't start the sign-in — {e}")
+    print(f"Your code: {p['code']}")
+    print(f"Approve it in your workspace: {p['verify_url']}")
+    if "--no-browser" not in a and _browser_ok():
+        import webbrowser
+        try:
+            webbrowser.open(p["verify_url"])
+            print("(the browser is open — check the code matches and approve)")
+        except Exception:
+            pass
+    print(f"No browser here? Open {p['enter_url']} on any device and type the code. Waiting… (Ctrl+C to stop)")
+    end = time.time() + int(p.get("expires_in") or 600)
+    wait = max(1, int(p.get("interval") or 3))
+    while time.time() < end:
+        time.sleep(wait)
+        try:
+            r = call("POST", "/v1/cli/pair/poll", {"poll_token": p["poll_token"]}, url=url, key="")
+        except ApiError as e:
+            if e.status == 0:                         # the network blinked — keep waiting
+                continue
+            die(f"✗ Sign-in stopped — {e}")
+        st = r.get("status")
+        if st == "ok":
+            _save_login(r.get("url") or url, name, r["key"], r)
+            return True
+        if st == "denied":
+            die("✗ Refused in the panel. Nothing was saved.")
+        if st in ("expired", "used"):
+            die("✗ This code ended. Run aurel login again.")
+    die("✗ The code ended (10 minutes). Run aurel login again.")
+    return True
+
+
+def c_login(a: list) -> None:
+    url = next((x for x in a if x.startswith("http")), "") or input("Workspace address (https://…): ").strip()
+    url = url.rstrip("/")
+    if not url.startswith(("https://", "http://")):
+        die("The address starts with https:// — for example https://acme.ai-agents-farm.de")
+    name = opt(a, "--name") or url.split("//")[-1].split(".")[0]
+    if "--key" in a or not _login_pair(url, name, a):
+        _login_key(url, name)
 
 
 def c_status(a: list) -> None:

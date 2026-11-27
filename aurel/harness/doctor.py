@@ -68,7 +68,7 @@ def check_workspace() -> list:
     try:
         me = cli.call("GET", "/v1", timeout=8, url=url, key=key) or {}
     except cli.ApiError as e:
-        why = "the key was refused — make a new one (panel → 🔑 API) and run aurel login again" if e.status in (401, 403) else f"{e.status}: {e.detail}"
+        why = "the key was refused — run aurel login again (you approve a new key in the panel)" if e.status in (401, 403) else f"{e.status}: {e.detail}"
         return [Check(BAD, "workspace", f"{url}: {why}")]
     except OSError as e:
         return [Check(BAD, "workspace", f"can't reach {url} ({e})")]
@@ -76,7 +76,7 @@ def check_workspace() -> list:
     caps = k.get("caps") or []
     out = [Check(OK, "workspace", f"{url} · key access «{k.get('scope') or '?'}»")]
     out.append(Check(OK, "connection tools", "on (🧰)") if "tools" in caps else
-               Check(WARN, "connection tools", "off — tick «🧰 Connection tools» on the key (panel → 🔑 API) to use them here"))
+               Check(WARN, "connection tools", "off for this key — run aurel login again and pick «Use agents and tools»"))
     out.append(Check(OK, "AI credit", "on (🧠)") if "llm" in caps else
                Check(WARN, "AI credit", "off — tick «🧠 AI from the workspace» on the key to use the workspace's AI credit"))
     return out
