@@ -14,7 +14,8 @@ as `bots_farm/setup_kit/aurel.py` — change the version in both.
    trusted publisher (project `aurel-cli`, repository `nekrasovdmytro/aurel-cli`, workflow `release.yml`, environment `pypi`),
    then set the repository variable `PYPI_PUBLISH` to `true`. No token is stored anywhere.
 7. From a clean shell: `curl -fsSL …/scripts/install.sh | sh`, `pipx install aurel-cli`, `brew install …` → `aurel --version`
-   and `aurel doctor`.
+   and `aurel doctor`. After that the `published` workflow repeats this every day on Linux + macOS (curl installer, pipx from
+   the release tag, the Homebrew tap) — a red run means a published install broke.
 
 `scripts/test-install.sh --brew` also installs the generated formula from a local tap — it changes this machine's Homebrew
 (it may upgrade `python@3.12`), so CI runs it on a clean macOS runner.

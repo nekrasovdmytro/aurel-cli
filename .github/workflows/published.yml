@@ -1,0 +1,40 @@
+# Install the PUBLISHED aurel the ways the README tells people to (Homebrew tap, pipx from the release tag, curl installer from main)
+# and check that each one answers `aurel --version` with the latest release. ci.yml tests what we are about to publish;
+# this one catches the published copies drifting or breaking. Runs once a day and by hand.
+name: published
+on:
+  schedule: [{cron: "17 6 * * *"}]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: latest release
+        run: |
+          TAG=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "WANT=aurel ${TAG#v}" >> "$GITHUB_ENV"
+      - name: curl installer
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/install.sh" | sh
+          test "$("$HOME/.local/bin/aurel" --version)" = "$WANT"
+          "$HOME/.local/bin/aurel" doctor --offline | grep "installed with curl"
+      - name: pipx from git
+        run: |
+          pipx install "git+https://github.com/$GITHUB_REPOSITORY@$TAG"
+          test "$("$(pipx environment --value PIPX_BIN_DIR)/aurel" --version)" = "$WANT"
+      - name: Homebrew tap
+        if: runner.os == 'macOS'
+        env: {HOMEBREW_NO_AUTO_UPDATE: "1", HOMEBREW_NO_ANALYTICS: "1"}
+        run: |
+          brew install nekrasovdmytro/aurel/aurel
+          brew test nekrasovdmytro/aurel/aurel
+          test "$("$(brew --prefix)/bin/aurel" --version)" = "$WANT"

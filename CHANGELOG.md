@@ -6,6 +6,7 @@ All notable changes. Versions follow [semantic versioning](https://semver.org); 
 
 - End-to-end tests against a real Aurel workspace: `scripts/e2e/local.py` (throwaway workspace, fake connection, draft →
   owner's ✅ → sent) and `scripts/e2e/live.py` (read-only smoke, lists tools only) — [docs/E2E.md](docs/E2E.md).
+- A daily `published` workflow installs the released aurel via curl, pipx and the Homebrew tap and checks `aurel --version`.
 
 ## 0.2.0 — 2026-11-27
 
