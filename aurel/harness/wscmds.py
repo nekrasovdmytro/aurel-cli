@@ -1,0 +1,447 @@
+"""Workspace commands — the same in the REPL (/ws, /agents, …) and on the command line (aurel ws, aurel agents, …).
+
+  ws                                    the workspace at a glance: key, agents, connections, workflows, drafts, problems, AI budget
+  agents                                the team: who is busy, runs today
+  ask AGENT TEXT                        one message to an agent, its answer (the REPL keeps the chat going per agent)
+  workflows                             list (--all: drafts too) · show ID · run ID [JSON | name=value …] [--test] [--mock]
+                                        · runs ID · watch RUN (live steps until it ends)
+  approvals                             drafts waiting for ✅ — the owner approves them in Telegram or the panel, never aurel
+  routines                              automations: when they start, on/off, last run
+  connections                           what the workspace is connected to + saved credentials (names only)
+  db [TABLE [WORDS]]                    the workspace database: tables, or rows of one table
+  logs [--all]                          problems the workspace noticed (open ones; --all: solved too) + recent API tasks
+  credit                                today's AI budget of this key (workspace AI credit)
+  setup plan|apply FILE                 change agents, models, access, routines from a JSON file (see aurel setup export)
+
+Every command is `fn(link, args, say)`: `link` talks to the connected workspace, `say` prints one line. They raise cli.ApiError.
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import time
+import urllib.parse
+
+from .. import cli
+from .models import registry
+
+USAGE = __doc__.split("\n\n", 2)[1]
+NEED_WS = ("«{name}» works with an Aurel workspace, and none is connected.\n"
+           "  Connect one: aurel login https://<your-workspace>.ai-agents-farm.de   (inside aurel: /login URL)\n"
+           "  Without a workspace aurel still works as a coding agent with your own model key — aurel keys, aurel models.")
+ENDED = ("done", "failed", "error", "cancelled", "stopped", "skipped")
+WATCH_LIMIT = 600              # seconds `watch` follows a run before it hands back the prompt
+
+
+class Link:
+    """The connected workspace: url + key, and calls that use them."""
+
+    def __init__(self, url: str, key: str):
+        self.url, self.key = url, key
+
+    def get(self, path: str, timeout: int = 30):
+        return cli.call("GET", path, timeout=timeout, url=self.url, key=self.key)
+
+    def post(self, path: str, body: dict, timeout: int = 120):
+        return cli.call("POST", path, body, timeout=timeout, url=self.url, key=self.key)
+
+    def panel(self, where: str) -> str:
+        return f"{self.url}/#/{where}"
+
+
+def link() -> Link | None:
+    """The connected workspace, or None."""
+    url, key = registry.workspace()
+    return Link(url, key) if url else None
+
+
+def _quiet(fn, *a, default=None):
+    """fn(*a), or `default` when the workspace says no (a key without that right, an older workspace)."""
+    try:
+        return fn(*a)
+    except cli.ApiError as e:
+        if e.status in (401, 403, 404, 405, 422):
+            return default
+        raise
+
+
+def _first(text, n: int = 90) -> str:
+    s = str(text or "").strip().splitlines()
+    return (s[0][:n] + ("…" if len(s[0]) > n or len(s) > 1 else "")) if s else ""
+
+
+# ───────────────────────────── commands ─────────────────────────────
+
+def c_ws(ln: Link, a: list, say) -> None:
+    me = ln.get("/v1")
+    k = me.get("key") or {}
+    sc = k.get("scope") or "?"
+    say(f"Workspace «{me.get('farm') or 'Aurel'}» · {ln.url}" + (" · PAUSED — nothing runs until the owner resumes it" if me.get("paused") else ""))
+    say(f"  access     {cli.ACCESS.get(sc, sc)} ({sc}" + (" + " + ", ".join(k["caps"]) if k.get("caps") else "") + ")")
+    say(f"  agents     {', '.join(me.get('agents') or []) or 'none this key may use'}")
+    setup = _quiet(ln.get, "/v1/setup")
+    if setup:
+        conns = [c["name"] for c in (setup.get("options") or {}).get("connections") or [] if c.get("connected") and not c.get("builtin")]
+        say(f"  connected  {', '.join(conns) or 'nothing yet'}")
+    wfs = (_quiet(ln.get, "/v1/workflows?all=true") or {}).get("workflows")
+    if wfs is not None:
+        say(f"  workflows  {len(wfs)} ({sum(1 for w in wfs if w.get('on'))} on)")
+    ap = _quiet(ln.get, "/v1/approvals")
+    if ap is not None:
+        say(f"  drafts     {len(ap.get('waiting') or [])} wait for ✅")
+    pr = _quiet(ln.get, "/v1/problems")
+    if pr is not None:
+        say(f"  problems   {len(pr.get('problems') or [])} open" + (" — /logs" if pr.get("problems") else ""))
+    b = (_quiet(ln.get, "/v1/llm/models") or {}).get("budget")
+    if b:
+        say(f"  AI today   ${float(b.get('used') or 0):.2f} of ${float(b.get('day') or 0):.2f} (this key's daily budget)")
+    say(f"  panel      {ln.url}")
+
+
+def c_agents(ln: Link, a: list, say) -> None:
+    data = ln.get("/v1/agents")
+    for x in data.get("agents") or []:
+        busy = f"busy ({x.get('running_tasks')})" if x.get("busy") else "free"
+        star = "*" if x.get("default") else " "
+        say(f" {star}{x['name']:<14} {busy:<9} {x.get('runs_today') or 0:>3} today  {x.get('title') or ''}")
+    say("* = the default agent · ask one: /ask NAME what to do  (aurel ask NAME \"…\")")
+
+
+def c_ask(ln: Link, a: list, say, chats: dict | None = None) -> None:
+    if len(a) < 2:
+        say("Usage: ask AGENT what you want — /agents lists them")
+        return
+    agent, text = a[0], " ".join(a[1:])
+    chats = chats if chats is not None else {}
+    r = ln.post("/v1/chat", {"text": text, "agent": agent, "session": chats.get(agent), "wait": 90}, timeout=200)
+    chats[agent] = r.get("session") or chats.get(agent)
+    reply = r.get("reply") or r.get("answer") or r.get("result")
+    if not reply and r.get("status") in ("running", "queued"):
+        reply = "(still working — ask again in a moment, or see the panel)"
+    say(f"{r.get('agent') or agent} › {reply or json.dumps(r, ensure_ascii=False)}")
+
+
+def _inputs(words: list) -> dict:
+    """The run input from JSON or name=value words (numbers and true/false read as such)."""
+    if not words:
+        return {}
+    joined = " ".join(words)
+    if joined.lstrip().startswith("{"):
+        try:
+            v = json.loads(joined)
+        except ValueError as e:
+            raise ValueError(f"the input is not valid JSON ({e})")
+        if not isinstance(v, dict):
+            raise ValueError("the input must be a JSON object")
+        return v
+    out = {}
+    for w in words:
+        if "=" not in w:
+            raise ValueError(f"«{w}»: write inputs as name=value (or one JSON object)")
+        k, v = w.split("=", 1)
+        try:
+            out[k] = json.loads(v) if v in ("true", "false", "null") or v.lstrip("-").replace(".", "", 1).isdigit() else v
+        except ValueError:
+            out[k] = v
+    return out
+
+
+def _run_line(r: dict) -> str:
+    cost = f" · ${float(r.get('cost_usd') or 0):.4f}" if r.get("cost_usd") else ""
+    wait = " · waits for ✅ in the workspace" if r.get("waiting_for") == "approval" else ""
+    test = " · test run (nothing sent)" if r.get("test") else ""
+    return f"run #{r.get('run')} of workflow #{r.get('workflow')}: {r.get('status')}{test}{wait}{cost}"
+
+
+def c_workflows(ln: Link, a: list, say, sleep=time.sleep) -> None:
+    sub = a[0] if a else "list"
+    if sub in ("list", "--all"):
+        wfs = ln.get("/v1/workflows" + ("?all=true" if "--all" in a else "")).get("workflows") or []
+        for w in wfs:
+            state = "on " if w.get("on") else "off"
+            draft = "" if w.get("approved") else " (draft — not approved)"
+            say(f"  #{w['id']:<5} {state} {w['title']}{draft}")
+        if not wfs:
+            say("No approved workflows yet" + ("." if "--all" in a else " (--all shows drafts too)."))
+        say("show ID · run ID [name=value …] [--test] · runs ID · watch RUN")
+        return
+    if len(a) < 2 or not a[1].lstrip("#").isdigit():
+        say("Usage: workflows [list|--all] · workflows show|run|runs ID · workflows watch RUN")
+        return
+    n = int(a[1].lstrip("#"))
+    if sub == "show":
+        w = ln.get(f"/v1/workflows/{n}")
+        say(f"#{w['id']} {w['title']} · {'on' if w.get('on') else 'off'} · {'approved' if w.get('approved') else 'draft'} · "
+            f"{w.get('steps')} steps ({w.get('ai_steps')} with AI)")
+        if w.get("description"):
+            say("  " + _first(w["description"], 200))
+        for f in w.get("input") or []:
+            say(f"  input {f['name']:<16} {f.get('about') or ''}" + (f"  e.g. {f['example']}" if f.get("example") not in (None, "") else ""))
+        for t in w.get("starts") or []:
+            say(f"  starts on {t.get('kind')}{' · ' + t['event'] if t.get('event') else ''}{'' if t.get('active') else ' (off)'}")
+        if not w.get("runnable"):
+            say("  Only test runs for now (--test): the owner approves it and switches it On in the panel.")
+        return
+    if sub == "runs":
+        runs = ln.get(f"/v1/workflows/{n}/runs?limit=15").get("runs") or []
+        for r in runs:
+            say("  " + _run_line(r) + f" · {r.get('started_at') or ''}")
+        if not runs:
+            say("No runs started with this key (a «manage» key sees every run).")
+        return
+    if sub == "run":
+        words = [w for w in a[2:] if w not in ("--test", "--mock")]
+        try:
+            body = {"input": _inputs(words), "wait": True}
+        except ValueError as e:
+            say(f"✗ {e}")
+            return
+        if "--test" in a or "--mock" in a:
+            body["test"] = True
+        if "--mock" in a:
+            body["mock"] = True
+        r = ln.post(f"/v1/workflows/{n}/run", body, timeout=60)
+        say(_run_line(r))
+        if r.get("status") in ("running", "queued"):
+            _watch(ln, r["run"], say, sleep)
+        else:
+            _result(r, say)
+        return
+    if sub == "watch":
+        _watch(ln, n, say, sleep)
+        return
+    say("Usage: workflows [list|--all] · workflows show|run|runs ID · workflows watch RUN")
+
+
+def _result(r: dict, say) -> None:
+    if r.get("error"):
+        say(f"  ✗ {_first(r['error'], 300)}")
+    elif r.get("result") not in (None, "", {}):
+        out = r["result"] if isinstance(r["result"], str) else json.dumps(r["result"], ensure_ascii=False)
+        say("  result: " + out[:1500])
+
+
+def _watch(ln: Link, run: int, say, sleep=time.sleep) -> None:
+    """Print each step of a run as it finishes, until the run ends (or WATCH_LIMIT; Ctrl+C stops watching, not the run)."""
+    seen, end, r = 0, time.time() + WATCH_LIMIT, {}
+    try:
+        while True:
+            r = ln.get(f"/v1/workflows/runs/{run}?steps=true")
+            for s in (r.get("timeline") or [])[seen:]:
+                ms = f" {s['ms']} ms" if s.get("ms") else ""
+                err = f" ✗ {_first(s['error'], 120)}" if s.get("error") else ""
+                say(f"  {s.get('seq')}. {s.get('title') or s.get('step')} [{s.get('type')}] {s.get('state')}{ms}{err}")
+            seen = len(r.get("timeline") or [])
+            if r.get("status") in ENDED or r.get("waiting_for") or r.get("status") in ("waiting", "paused") or time.time() > end:
+                break
+            sleep(2)
+    except KeyboardInterrupt:
+        say(f"  (stopped watching — the run goes on: workflows watch {run})")
+        return
+    say(_run_line(r) if r else f"run #{run}")
+    if r.get("status") not in ENDED and not r.get("waiting_for"):
+        say(f"  still {r.get('status')} — workflows watch {run} follows it again")
+    _result(r, say)
+
+
+def c_approvals(ln: Link, a: list, say) -> None:
+    if a and a[0] in ("approve", "reject", "yes", "no"):
+        say("aurel can't approve or refuse drafts — on purpose: whatever an agent wants to send, post, pay or delete waits for a")
+        say(f"person. Approve it in Telegram or in the panel: {ln.panel('approvals')}")
+        return
+    data = ln.get("/v1/approvals")
+    for x in data.get("waiting") or []:
+        say(f"  ✅ #{x.get('id')} {x.get('what', '')} — {_first(x.get('preview'))}")
+    if not data.get("waiting"):
+        say("No drafts wait for ✅.")
+    else:
+        say(f"Approve or refuse them in Telegram or the panel: {ln.panel('approvals')}")
+
+
+def _when(t: dict) -> str:
+    kind = t.get("kind") or "?"
+    if kind == "event":
+        return f"on {t.get('event')}" + (f" ({', '.join(t['keywords'][:3])})" if t.get("keywords") else "")
+    if kind == "schedule":
+        rest = {k: v for k, v in t.items() if k != "kind" and v not in (None, "", [], {})}
+        return "schedule " + " ".join(f"{k}={v}" for k, v in rest.items())[:60]
+    return kind
+
+
+def c_routines(ln: Link, a: list, say) -> None:
+    data = ln.get("/v1/automations")
+    items = data.get("automations") or []
+    for x in items:
+        last = f" · last {x['last_at'][:16]} {x.get('last_status') or ''}".rstrip() if x.get("last_at") else ""
+        say(f"  #{x['id']:<4} {'on ' if x.get('active') else 'off'} {x.get('title') or '(untitled)'} — {_when(x.get('trig') or {})}"
+            f" · ran {x.get('fired') or 0}×{last}")
+    if not items:
+        say("No routines yet.")
+    say("Change routines with setup plan/apply (or in the panel).")
+
+
+def c_connections(ln: Link, a: list, say) -> None:
+    setup = _quiet(ln.get, "/v1/setup")
+    conns = (setup or {}).get("options", {}).get("connections") or []
+    on = [c for c in conns if c.get("connected") and not c.get("builtin")]
+    for c in on:
+        say(f"  ✓ {c['name']:<18} {c.get('label') or ''}")
+    if setup is not None and not on:
+        say("Nothing connected yet.")
+    tools = _quiet(ln.get, "/v1/tools")
+    if tools:
+        say(f"Tools for aurel: {len(tools.get('tools') or [])} in {len(tools.get('connections') or [])} connection(s) — /tools")
+    creds = _quiet(ln.get, "/v1/credentials")
+    if creds and creds.get("credentials"):
+        say("Saved credentials (names only): " + ", ".join(f"{c['name']} ({c['type']})" for c in creds["credentials"]))
+    say(f"Connect more in the panel: {ln.panel('connections')}")
+
+
+def c_db(ln: Link, a: list, say) -> None:
+    if not a:
+        data = ln.get("/v1/db/tables?samples=0")
+        for t in data.get("tables") or []:
+            cols = ", ".join(str(c.get("name", "") if isinstance(c, dict) else c) for c in (t.get("columns") or [])[:8])
+            say(f"  {t.get('name'):<22} {t.get('rows', '?'):>6} rows  {cols}")
+        if not data.get("tables"):
+            say("No tables yet.")
+        u = data.get("usage") or {}
+        if u:
+            say("Usage: " + " · ".join(f"{k} {v}" for k, v in u.items() if not isinstance(v, (dict, list))))
+        say("Rows: db TABLE [words]")
+        return
+    q = "&q=" + urllib.parse.quote(" ".join(a[1:])) if a[1:] else ""
+    data = ln.get(f"/v1/db/{urllib.parse.quote(a[0])}?limit=20{q}")
+    rows = data.get("rows") if isinstance(data, dict) else data
+    rows = rows if isinstance(rows, list) else []
+    for r in rows:
+        say("  " + json.dumps(r, ensure_ascii=False)[:200])
+    total = data.get("total") if isinstance(data, dict) else None
+    say(f"{len(rows)} row(s)" + (f" of {total}" if total is not None else ""))
+
+
+def c_logs(ln: Link, a: list, say) -> None:
+    pr = _quiet(ln.get, "/v1/problems" + ("?all=true" if "--all" in a else ""))
+    if pr is not None:
+        items = pr.get("problems") or []
+        for p in items[:20]:
+            done = " (solved)" if p.get("resolved") else ""
+            say(f"  ! {str(p.get('last') or '')[:16]} {p.get('kind') or ''} «{p.get('title') or p.get('ref') or ''}» ×{p.get('count') or 1}{done}"
+                f" — {_first(p.get('error'), 110)}")
+            if p.get("fix") and not p.get("resolved"):
+                say(f"      fix: {p['fix']}")
+        say(f"{len(items)} problem(s)" + ("" if "--all" in a else " open (--all: solved too)"))
+    tasks = (_quiet(ln.get, "/v1/tasks?limit=10") or {}).get("tasks") or []
+    if tasks:
+        say("Recent API tasks:")
+        for t in tasks:
+            say(f"  #{t['id']:<6} {t.get('agent'):<12} {t.get('status'):<8} {_first(t.get('task'), 70)}")
+
+
+def c_credit(ln: Link, a: list, say) -> None:
+    try:
+        data = ln.get("/v1/llm/models")
+    except cli.ApiError as e:
+        if e.status == 403:
+            say("This key has no «AI from the workspace» — run aurel login again and pick «Use agents and tools».")
+            return
+        raise
+    b = data.get("budget") or {}
+    say(f"AI for this key today: ${float(b.get('used') or 0):.2f} used of ${float(b.get('day') or 0):.2f} "
+        f"(${float(b.get('left') if b.get('left') is not None else 0):.2f} left · resets at midnight UTC)")
+    say(f"Models: {len(data.get('data') or [])} · default {data.get('default') or 'none'} — /model workspace:auto uses them")
+    say(f"The workspace's AI credit and top-ups: {ln.url} → Billing. Your own key costs nothing here: aurel keys.")
+
+
+def c_setup(ln: Link, a: list, say, ask=input) -> None:
+    """setup export [FILE] · plan FILE · apply FILE [--yes] · backups · undo ID — like `aurel setup`, with `say` and `ask`."""
+    sub = a[0] if a else "export"
+    if sub in ("plan", "apply"):
+        if len(a) < 2:
+            say(f"Usage: setup {sub} FILE   (setup export FILE writes one to edit)")
+            return
+        try:
+            spec = json.loads(open(a[1], encoding="utf-8").read())
+        except (OSError, ValueError) as e:
+            say(f"✗ can't read {a[1]}: {e}")
+            return
+        spec.pop("options", None)
+        p = ln.post("/v1/setup/plan", {"setup": spec})
+        for w in p.get("warnings") or []:
+            say(f"⚠ {w}")
+        for e in p.get("errors") or []:
+            say(f"✗ {e}")
+        for c in p.get("changes") or []:
+            say("• " + " ".join(str(c.get(k, "")) for k in ("kind", "target", "action")) + " "
+                + " ".join(f"{k}={v}" for k, v in c.items() if k not in ("kind", "target", "action")))
+        say(str(p.get("summary") or ""))
+        if sub == "plan" or not p.get("ok") or not p.get("changes"):
+            return
+        if "--yes" not in a:
+            try:
+                yes = ask("Apply these changes? [y/N] ").strip().lower() in ("y", "yes")
+            except (EOFError, KeyboardInterrupt):
+                yes = False
+            if not yes:
+                say("Nothing changed.")
+                return
+        r = ln.post("/v1/setup/apply", {"setup": spec, "confirm": True})
+        for x in r.get("results") or []:
+            say(("✓ " if x.get("ok") else "✗ ") + f"{x.get('kind')} {x.get('target')} {x.get('error', '')}".rstrip())
+        say(str(r.get("summary") or "") + (f" · undo: setup undo {r['backup']}" if r.get("backup") else ""))
+        return
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            cli.c_setup(a)
+    except SystemExit:
+        pass
+    for line in buf.getvalue().rstrip("\n").splitlines():
+        say(line)
+
+
+COMMANDS = {
+    "ws": (c_ws, "the workspace at a glance"),
+    "agents": (c_agents, "the team: who is busy"),
+    "ask": (c_ask, "one message to an agent (/ask NAME text)"),
+    "workflows": (c_workflows, "list · show ID · run ID [name=value] [--test] · runs ID · watch RUN"),
+    "approvals": (c_approvals, "drafts waiting for ✅ (approve them in Telegram or the panel)"),
+    "routines": (c_routines, "automations: when they run, on/off"),
+    "connections": (c_connections, "what the workspace is connected to"),
+    "db": (c_db, "the workspace database (/db · /db TABLE [words])"),
+    "logs": (c_logs, "problems + recent tasks (/logs --all)"),
+    "credit": (c_credit, "today's AI budget of this key"),
+    "setup": (c_setup, "setup export|plan|apply FILE — change the workspace from a JSON file"),
+}
+
+
+def run(name: str, a: list, say, **kw) -> bool:
+    """Run one workspace command. False when no workspace is connected (and `say` told how to connect one)."""
+    ln = link()
+    if not ln:
+        for line in NEED_WS.format(name=name).splitlines():
+            say(line)
+        return False
+    fn = COMMANDS[name][0]
+    try:
+        fn(ln, a, say, **kw)
+    except cli.ApiError as e:
+        if e.status == 403:
+            say(f"✗ this key may not do that — {e.detail} (aurel login again and pick «Also change setup» for setup changes)")
+        elif e.status == 423:
+            say("✗ the workspace is paused — nothing runs until the owner resumes it")
+        else:
+            say(f"✗ {e}")
+    return True
+
+
+def cli_command(name: str):
+    """The `aurel NAME …` form of a workspace command."""
+    def fn(a: list) -> None:
+        if a[:1] in (["-h"], ["--help"]):
+            print(USAGE)
+            return
+        if not run(name, a, print):
+            raise SystemExit(1)
+    return fn

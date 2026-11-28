@@ -83,3 +83,16 @@ def save_model(name: str, root: Path | None = None) -> None:
     paths.ensure(f.parent)
     f.write_text(json.dumps(data, indent=1))
     os.chmod(f, 0o600)
+
+
+def save_key(key: str, value) -> None:
+    """Save one setting ('' or 0 forgets it, so the default counts again). Every other key stays as it was."""
+    data = raw()
+    if value in ("", 0, None):
+        data.pop(key, None)
+    else:
+        data[key] = value
+    f = _file()
+    paths.ensure(f.parent)
+    f.write_text(json.dumps(data, indent=1))
+    os.chmod(f, 0o600)

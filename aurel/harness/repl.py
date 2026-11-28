@@ -35,6 +35,8 @@ class App:
         self.agent = Agent(provider, registry, Permissions(yes, self.root), self.session, ask=ask_dialog(read, self.out),
                            root=self.root, max_steps=cfg.get("max_steps") or 40, sandbox=Sandbox.from_config(cfg, self.root))
         self.renderer.session = self.session
+        self.chats: dict = {}          # /ask: agent → the workspace chat session, so a talk goes on
+        self.picks: list = []          # /model: the numbered list last shown
 
     def say(self, text: str) -> None:
         self.renderer.line(text)
@@ -66,7 +68,8 @@ class App:
             self.say(paint(self.ws_line, "yellow" if "off:" in self.ws_line else "dim", on))
         if self.session.history:
             self.say(paint(f"resumed {self.session.id}: {len(self.session.history)} message(s)", "dim", on))
-        self.say(paint("/help for commands · Ctrl+C stops an answer · Ctrl+D quits", "dim", on))
+        self.say(paint("/help for commands" + (" · /ws your workspace" if self.ws_line and "off:" not in self.ws_line else "")
+                       + " · Ctrl+C stops an answer · Ctrl+D quits", "dim", on))
 
     def turn(self, text: str) -> None:
         """Send one message and draw the answer as it streams."""

@@ -74,9 +74,23 @@ More: [SECURITY.md](SECURITY.md) (also how to report a problem).
 | `--sandbox auto\|strict\|off` | auto = use the sandbox when there is one (else ask) · strict = no shell without it · off = rules only |
 | `aurel do "GOAL" [--yes]` | the same as `aurel -p "GOAL"` |
 
-Inside the agent: `/help` `/model [NAME] [--save\|--project]` `/tools` `/approvals` `/permissions [trust\|untrust]`
-`/sandbox [auto\|strict\|off \| net off\|local\|on]` `/clear` `/compact` `/resume` `/cost` `/exit`. Ctrl+C stops an answer;
-twice at the prompt quits.
+**Inside the agent** (`/help` lists them; they work with or without a workspace — the workspace ones say how to connect one)
+
+| slash command | what |
+|---|---|
+| `/model` · `/model N` · `/model NAME [--save\|--project]` · `/model list` | numbered list of every model you can use now → pick one; save it as yours or this project's |
+| `/config` · `/config set KEY VALUE` | your settings (`max_steps`, `context`, `effort`, `sandbox`, `sandbox_net`) |
+| `/status` · `/context` · `/cost` | model, project, memory, sandbox, workspace · how full the context window is · tokens and cost |
+| `/tools` · `/permissions [trust\|untrust]` · `/sandbox …` | the tools · the allow / ask / deny rules · how shell commands run |
+| `/clear` · `/compact [focus]` · `/resume [N]` | new conversation · summarise to free space · continue a saved one |
+| `/init` · `/doctor` · `/exit` | write or improve `AUREL.md` (the agent reads the project, you approve the write) · checks · quit |
+| `/login URL` · `/logout [NAME]` · `/workspace [NAME]` | connect a workspace (code → approve in the panel) · forget one · list / switch |
+| `/ws` · `/agents` · `/ask AGENT text` | the workspace at a glance · the team · talk to one agent (the chat goes on) |
+| `/workflows` · `show ID` · `run ID [name=value …] [--test]` · `runs ID` · `watch RUN` | list, run with inputs, follow a run step by step |
+| `/approvals` · `/routines` · `/connections` · `/db [TABLE]` · `/logs` · `/credit` | drafts waiting for ✅ · automations · connections · the database · problems · today's AI budget |
+| `/setup export\|plan\|apply FILE` | change agents, models, access and routines from a JSON file (plan first, a backup is kept) |
+
+Ctrl+C stops an answer; twice at the prompt quits. Drafts are approved by a person in Telegram or the panel — never by aurel.
 
 **Models and keys**
 
@@ -102,11 +116,13 @@ OpenAI) → Ollama / LM Studio on this computer.
 
 | command | what |
 |---|---|
-| `aurel login [URL] [--name N]` · `aurel use N` · `aurel workspaces` | connect workspaces (a code you approve in the panel · `--key` to paste one), switch between them |
-| `aurel status` · `aurel agents` · `aurel models --workspace` | what is in the workspace |
+| `aurel login [URL] [--name N]` · `aurel use N` · `aurel workspaces` · `aurel logout [N]` | connect workspaces (a code you approve in the panel · `--key` to paste one), switch between them, forget one on this computer |
+| `aurel ws` · `aurel status` · `aurel agents` · `aurel models --workspace` | what is in the workspace |
+| `aurel ask AGENT "…"` | one message to an agent, its answer |
 | `aurel task "…" [--agent A] [--wait 60]` · `aurel chat [AGENT]` | give an agent a job, talk to one |
 | `aurel approvals` | drafts waiting for ✅ |
-| `aurel workflows` · `aurel run ID ['{"input":…}'] [--test]` | run workflows |
+| `aurel workflows [--all]` · `show ID` · `run ID [name=value …\|JSON] [--test] [--mock]` · `runs ID` · `watch RUN` | list, run with inputs and follow workflows (`aurel run ID '{…}'` still works) |
+| `aurel routines` · `aurel connections` · `aurel db [TABLE [WORDS]]` · `aurel logs [--all]` · `aurel credit` | automations, connections, the workspace database, problems + recent tasks, today's AI budget |
 | `aurel setup export [FILE]` · `plan FILE` · `apply FILE [--yes]` · `backups` · `undo ID` | the workspace setup as one JSON file |
 | `aurel api GET\|POST\|PUT /v1/… ['JSON']` | any Workspace API call |
 | `aurel mcp` | the line that adds the workspace to Claude Code / Claude Desktop / Cursor as an MCP server |

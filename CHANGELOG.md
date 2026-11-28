@@ -4,6 +4,28 @@ All notable changes. Versions follow [semantic versioning](https://semver.org); 
 
 ## Unreleased
 
+## 0.3.0 — 2026-11-28
+
+aurel works the same with or without a workspace: the harness has the slash commands people know from Claude Code and Codex,
+and the workspace can be run from the terminal.
+
+### Added
+- Slash commands: `/model` shows a numbered list of every model you can use now and `/model N` picks one; `/config`
+  (`/config set max_steps|context|effort|sandbox|sandbox_net VALUE`); `/status`; `/context` (what fills the context window);
+  `/init` (the agent reads the project and writes or improves `AUREL.md`; you approve the write); `/doctor`;
+  `/login URL`, `/logout [NAME]`, `/workspace [NAME]` (the workspace's tools are reloaded at once). Aliases `/new`, `/reset`,
+  `/continue`, `/settings`, `/usage`, `/wf`, `/switch`. `/help` is grouped: this session · your workspace · sign-in.
+- Workspace commands, in the REPL and on the command line: `ws` (at a glance), `agents`, `ask AGENT text` (the REPL keeps the
+  chat going per agent), `workflows` (list, `show`, `run ID name=value … [--test] [--mock]`, `runs`, `watch RUN` with live
+  steps), `approvals`, `routines`, `connections`, `db [TABLE [WORDS]]`, `logs [--all]`, `credit`, `setup export|plan|apply`.
+  Without a workspace they say how to connect one, and that aurel keeps working with your own model key.
+- `aurel logout [NAME]` forgets a workspace and its key on this computer.
+- `scripts/e2e/local.py` scenario 4: every workspace command against a real throwaway workspace, with a `tasks` and a `read` key.
+
+### Changed
+- `/approvals approve|reject` explains that a person approves drafts in Telegram or the panel and links there (by design,
+  aurel can't approve). `aurel approvals` and `aurel workflows` print readable lines instead of JSON.
+
 ## 0.2.1 — 2026-11-27
 
 ### Added

@@ -6,6 +6,7 @@ One file, Python 3.8+, no packages. Keys never go into shell history or the brow
 
   aurel login [URL] [--name NAME]     connect a workspace: shows a code, you approve it in the panel (the browser opens),
                                       the key comes back to this terminal only · --key: paste a key instead (no browser there)
+  aurel logout [NAME]                 forget a workspace (and its key) on this computer
   aurel use NAME · aurel workspaces   switch between connected workspaces
   aurel status                        the workspace, the key, agents, connections
   aurel setup export [FILE]           the whole setup as JSON (business, models, agents, access, hand-offs, routines) + options
@@ -38,7 +39,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 HOME = Path(os.environ.get("AUREL_HOME") or Path.home() / ".aurel")
 CFG = HOME / "config.json"
 MAC = platform.system() == "Darwin"
@@ -65,6 +66,14 @@ def key_set(name: str, key: str) -> None:
         return
     c = cfg()
     c["workspaces"].setdefault(name, {})["key"] = key
+    save_cfg(c)
+
+
+def key_del(name: str) -> None:
+    if MAC:
+        subprocess.run(["security", "delete-generic-password", "-s", f"aurel-{name}", "-a", "aurel"], capture_output=True)
+    c = cfg()
+    (c["workspaces"].get(name) or {}).pop("key", None)
     save_cfg(c)
 
 
@@ -228,6 +237,23 @@ def c_login(a: list) -> None:
     name = opt(a, "--name") or url.split("//")[-1].split(".")[0]
     if "--key" in a or not _login_pair(url, name, a):
         _login_key(url, name)
+
+
+def c_logout(a: list) -> None:
+    """Forget a workspace on this computer (its key here). The key itself stays valid until it is switched off in the panel."""
+    c = cfg()
+    n = a[0] if a else c.get("current") or ""
+    w = c["workspaces"].get(n)
+    if not w:
+        die(f"Nothing to log out of. Known: {', '.join(c['workspaces']) or 'none'}")
+    key_del(n)
+    c = cfg()
+    c["workspaces"].pop(n, None)
+    if c.get("current") == n:
+        c["current"] = next(iter(c["workspaces"]), "")
+    save_cfg(c)
+    print(f"✓ Logged out of «{n}» on this computer. To switch its key off for good: {w.get('url')}/#/api"
+          + (f" · now using «{c['current']}»" if c["current"] else ""))
 
 
 def c_status(a: list) -> None:
@@ -476,7 +502,7 @@ def opt(a: list, name: str) -> str:
     return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else ""
 
 
-CMDS = {"login": c_login, "status": c_status, "setup": c_setup, "agents": c_agents, "models": c_models, "task": c_task, "chat": c_chat,
+CMDS = {"login": c_login, "logout": c_logout, "status": c_status, "setup": c_setup, "agents": c_agents, "models": c_models, "task": c_task, "chat": c_chat,
         "mcp": c_mcp, "key": c_key, "workspaces": c_workspaces, "use": c_use, "api": c_api, "workflows": c_workflows, "run": c_run,
         "approvals": c_approvals, "do": c_do}
 

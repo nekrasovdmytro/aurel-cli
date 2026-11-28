@@ -9,7 +9,8 @@ API keys with 🧰 tools), a fake AI model (tests/fakes/model_server.py, scripte
   2. `aurel -p … --json` with a read-only key: the send tool is refused, still nothing sent;
   3. the interactive `aurel` in a pseudo-terminal: /tools lists the e2eshop tools, a send becomes a ✅ draft, /approvals shows it
      waiting; the owner approves it in the panel (POST /api/actions/{id}/confirm, as the panel's ✅ button does) and declines the
-     refund draft → the fake shop got exactly one message and no refund → /approvals now says it is no longer waiting.
+     refund draft → the fake shop got exactly one message and no refund → /approvals now says it is no longer waiting;
+  4. the workspace commands (aurel ws, workflows, routines, connections, db, logs, credit, approvals) with both keys: no errors.
 Exit code 0 when every check passed. Nothing touches real data, real keys or the internet; the temp folder is removed (--keep keeps it).
 """
 from __future__ import annotations
@@ -255,6 +256,20 @@ def scenario_repl(c: Checks, cmd, model, base, keys, data, home, proj) -> None:
     c.ok(code == 0, "Ctrl+D quits with exit 0", f"exit {code}")
 
 
+def scenario_ws_commands(c: Checks, cmd, model, base, keys, data, home, proj) -> None:
+    print("4 · the workspace commands (aurel ws, workflows, routines, connections, db, logs, credit, approvals) on the real API")
+    for scope in ("tasks", "read"):
+        env = aurel_env(home, model, base, keys[scope])
+        for name, want in (("ws", "Workspace «"), ("workflows", "show ID"), ("routines", "routines"), ("connections", "e2eshop"),
+                           ("db", "Rows: db TABLE"), ("logs", "problem(s)"), ("credit", ""), ("approvals", "")):
+            r = subprocess.run(cmd + [name], env=env, cwd=proj, capture_output=True, text=True, timeout=60)
+            out = r.stdout + r.stderr
+            if os.environ.get("AUREL_E2E_SHOW"):
+                print("    " + out.rstrip().replace("\n", "\n    "))
+            c.ok(r.returncode == 0 and "Traceback" not in out and "✗" not in out and want in out,
+                 f"aurel {name} ({scope} key)", out[-500:])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--farm", default=os.environ.get("BOTS_FARM") or str(REPO.parent / "bots_farm"))
@@ -275,7 +290,7 @@ def main() -> int:
     try:
         proc, base, keys = start_farm(farm, a.farm_python or farm_python(farm), data)
         print(f"workspace {base} · fake model {model.url} · aurel = {a.aurel}")
-        for scenario in (scenario_oneshot, scenario_readonly, scenario_repl):
+        for scenario in (scenario_oneshot, scenario_readonly, scenario_repl, scenario_ws_commands):
             scenario(c, cmd, model, base, keys, data, home, proj)
     finally:
         model.close()

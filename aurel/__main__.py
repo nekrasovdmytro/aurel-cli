@@ -17,11 +17,14 @@ import sys
 from pathlib import Path
 
 from . import cli
-from .harness import doctor, modelcmds, start, update
+from .harness import doctor, modelcmds, start, update, wscmds
 
 ROOT = Path(__file__).resolve().parent.parent
 MORE = f"""{doctor.USAGE:<37} is everything in order (install, workspace, model, sandbox, settings files)
 aurel update [--cached]               is there a newer aurel, and the command that upgrades it
+aurel ws · aurel ask AGENT "…"       the workspace at a glance · one message to an agent
+aurel workflows [show|run|runs|watch] list, run (name=value inputs, --test) and follow workflows
+aurel routines · connections · db [TABLE] · logs · credit       more of the workspace (aurel ws --help)
 aurel link …                          connect THIS computer to the workspace (FarmLink) · aurel --version
 """
 
@@ -54,6 +57,7 @@ def c_do(a: list) -> None:
 
 cli.CMDS.update({"link": c_link, "harness": c_harness, "do": c_do, "models": modelcmds.c_models, "keys": modelcmds.c_keys,
                  "doctor": doctor.c_doctor, "update": update.c_update})
+cli.CMDS.update({n: wscmds.cli_command(n) for n in ("ws", "ask", "workflows", "approvals", "routines", "connections", "db", "logs", "credit")})
 
 
 def main(argv=None) -> None:
