@@ -2,7 +2,7 @@
 
 **An open agent harness for your terminal — like Claude Code or Codex — that also works with every connection of your Aurel
 workspace.** It reads and changes code in the folder you start it in, runs commands in a sandbox, and can use your workspace's
-Gmail, CRM, calendar, shop … — but anything that sends, posts, pays or deletes only becomes a ✅ draft that a person approves.
+Gmail, CRM, calendar, shop … — but anything that sends, posts, pays or deletes only becomes a draft that a person approves.
 
 Python's standard library only (3.9+), MIT licensed, every module short and written to be read.
 
@@ -29,12 +29,31 @@ never through the browser, and each computer gets its own key you can switch off
 
 `aurel doctor` checks the whole setup and says what to do about anything missing.
 
+## Why use only the CLI
+
+If you'd rather never open a web panel: your code and your workspace answer in the same prompt (`/agents`, `/workflows run 12`
+and `/logs` next to "fix the failing test"), every command is scriptable (`aurel -p`, `--json`), the whole workspace setup is
+one JSON file you can diff and undo, and there is nothing to run besides one Python package. The panel stays for the one thing
+that needs a person: approving what agents want to send.
+
+## With a workspace or on its own
+
+| | on its own | with an Aurel workspace |
+|---|---|---|
+| model | your key or a local model | also the workspace's AI credit, no key needed |
+| work in your project | read, search, edit, shell in a sandbox | the same |
+| tools | files, shell, public web pages | plus every connected service as `ws.<connection>.<tool>` (Gmail, CRM, calendar, shop …) |
+| slash commands | `/model` `/config` `/status` `/context` `/cost` `/compact` `/resume` `/init` `/doctor` | plus `/ws` `/agents` `/ask` `/workflows` `/approvals` `/routines` `/connections` `/db` `/logs` `/credit` `/setup` |
+| sends, posts, payments | not available | become drafts a person approves |
+
+Workspace commands without a workspace print one line on how to connect one; everything else keeps working.
+
 ## What it can do
 
 - **Work in your project:** read, search (`grep`, `glob`), write and edit files (a coloured diff before you say yes), run shell
   commands, read public web pages, keep a todo list — streaming answers with the model's thinking, tool lines and a cost meter.
 - **Use your workspace:** every tool of every connection you connected in the workspace appears as `ws.<connection>.<tool>`
-  (key with «🧰 Connection tools»). Reads run; sends / posts / payments / deletes become ✅ drafts — `/approvals` lists them,
+  (sign in with «Use agents and tools»). Reads run; sends / posts / payments / deletes become drafts — `/approvals` lists them,
   you approve in Telegram or the panel.
 - **Any model:** the workspace's AI credit, Anthropic (native API, thinking shown), OpenRouter, OpenAI, Ollama, LM Studio, or any
   OpenAI-compatible server. `/model` switches mid-conversation.
@@ -51,8 +70,8 @@ never through the browser, and each computer gets its own key you can switch off
 - **Sandbox.** Shell commands run inside the OS sandbox (`sandbox-exec` on macOS, `bwrap` on Linux): writes only in the project and
   temp folders, no network, `~/.ssh`, `~/.aws`, the Keychain, `~/.aurel` and other key files unreadable, `.git/hooks` read-only.
   Without a sandbox every shell command asks.
-- **The workspace decides about the workspace.** Risky tools always become ✅ drafts there — the CLI can't approve them, not even
-  with `--yes`.
+- **Sends become approvals.** Whatever an agent wants to send, post, pay or delete in the workspace becomes a draft that a person
+  approves in Telegram or the panel. The CLI can't approve drafts, not even with `--yes`.
 - **Keys stay secret.** In the macOS Keychain (elsewhere `~/.aurel/*.json`, mode 600) or the environment; never on a command line,
   masked in every printed line, saved conversation and model message.
 - **Nothing is deleted.** Conversations, rules and drafts are kept; workspace setup changes keep a backup and can be undone.
@@ -87,7 +106,7 @@ More: [SECURITY.md](SECURITY.md) (also how to report a problem).
 | `/login URL` · `/logout [NAME]` · `/workspace [NAME]` | connect a workspace (code → approve in the panel) · forget one · list / switch |
 | `/ws` · `/agents` · `/ask AGENT text` | the workspace at a glance · the team · talk to one agent (the chat goes on) |
 | `/workflows` · `show ID` · `run ID [name=value …] [--test]` · `runs ID` · `watch RUN` | list, run with inputs, follow a run step by step |
-| `/approvals` · `/routines` · `/connections` · `/db [TABLE]` · `/logs` · `/credit` | drafts waiting for ✅ · automations · connections · the database · problems · today's AI budget |
+| `/approvals` · `/routines` · `/connections` · `/db [TABLE]` · `/logs` · `/credit` | drafts waiting for a person · automations · connections · the database · problems · today's AI budget |
 | `/setup export\|plan\|apply FILE` | change agents, models, access and routines from a JSON file (plan first, a backup is kept) |
 
 Ctrl+C stops an answer; twice at the prompt quits. Drafts are approved by a person in Telegram or the panel — never by aurel.
@@ -120,7 +139,7 @@ OpenAI) → Ollama / LM Studio on this computer.
 | `aurel ws` · `aurel status` · `aurel agents` · `aurel models --workspace` | what is in the workspace |
 | `aurel ask AGENT "…"` | one message to an agent, its answer |
 | `aurel task "…" [--agent A] [--wait 60]` · `aurel chat [AGENT]` | give an agent a job, talk to one |
-| `aurel approvals` | drafts waiting for ✅ |
+| `aurel approvals` | drafts waiting for a person (approve them in Telegram or the panel) |
 | `aurel workflows [--all]` · `show ID` · `run ID [name=value …\|JSON] [--test] [--mock]` · `runs ID` · `watch RUN` | list, run with inputs and follow workflows (`aurel run ID '{…}'` still works) |
 | `aurel routines` · `aurel connections` · `aurel db [TABLE [WORDS]]` · `aurel logs [--all]` · `aurel credit` | automations, connections, the workspace database, problems + recent tasks, today's AI budget |
 | `aurel setup export [FILE]` · `plan FILE` · `apply FILE [--yes]` · `backups` · `undo ID` | the workspace setup as one JSON file |
