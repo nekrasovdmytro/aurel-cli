@@ -32,6 +32,7 @@ import json
 import os
 import platform
 import shlex
+import ssl
 import subprocess
 import sys
 import time
@@ -39,7 +40,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 HOME = Path(os.environ.get("AUREL_HOME") or Path.home() / ".aurel")
 CFG = HOME / "config.json"
 MAC = platform.system() == "Darwin"
@@ -112,17 +113,28 @@ class ApiError(Exception):
         self.status, self.detail = status, detail
 
 
+def ssl_context():
+    """TLS context for private VPN / corporate CA setups via AUREL_CA_BUNDLE (or SSL_CERT_FILE); None = system default."""
+    ca = os.environ.get("AUREL_CA_BUNDLE") or os.environ.get("SSL_CERT_FILE") or ""
+    if not ca:
+        return None
+    if not Path(ca).is_file():
+        raise ApiError(0, f"AUREL_CA_BUNDLE file not found: {ca}")
+    return ssl.create_default_context(cafile=ca)
+
+
 def call(method: str, path: str, body=None, timeout: int = 120, url: str = "", key: str = ""):
     if not url:
         url, key, _ = current()
     data = json.dumps(body).encode() if body is not None else None
+    ctx = ssl_context() if url.startswith("https://") else None
     for attempt in range(4):                       # 429 / 502-504 → wait and try again; anything else is reported as is
         hdr = {"Content-Type": "application/json", "User-Agent": f"aurel-cli/{VERSION}"}
         if key:
             hdr["Authorization"] = "Bearer " + key
         req = urllib.request.Request(url + path, method=method, data=data, headers=hdr)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
                 raw = r.read()
                 ct = r.headers.get("content-type", "")
                 return json.loads(raw or b"{}") if "json" in ct else raw.decode(errors="replace")
@@ -308,8 +320,18 @@ def c_setup(a: list) -> None:
 
 
 def c_agents(a: list) -> None:
-    for x in call("GET", "/v1/setup")["agents"]:
-        print(f"{x['name']:<14} {x['kind']:<7} {'on ' if x['on'] else 'off'} {x.get('model') or 'automatic':<40} {x['title']}")
+    try:
+        items = (call("GET", "/v1/agents") or {}).get("agents") or []
+    except ApiError as e:
+        if e.status not in (404, 405):
+            raise
+        items = (call("GET", "/v1/setup") or {}).get("agents") or []
+    for x in items:
+        if "kind" in x:
+            print(f"{x['name']:<14} {x['kind']:<7} {'on ' if x.get('on', True) else 'off'} {x.get('model') or 'automatic':<40} {x.get('title') or ''}")
+        else:
+            busy = f"busy ({x.get('running_tasks')})" if x.get("busy") else "free"
+            print(f"{'*' if x.get('default') else ' '}{x['name']:<14} {busy:<9} {x.get('runs_today') or 0:>3} today  {x.get('title') or ''}")
 
 
 def c_models(a: list) -> None:

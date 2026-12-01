@@ -393,6 +393,7 @@ COMMANDS = {
     "routines": (ws_command("routines"), "automations: when they run, on/off, last run"),
     "connections": (ws_command("connections"), "what the workspace is connected to"),
     "db": (ws_command("db"), "the workspace database (/db · /db TABLE [words])"),
+    "rag": (ws_command("rag"), "search workspace RAG knowledge (/rag QUERY · /rag status)"),
     "logs": (ws_command("logs"), "problems the workspace noticed + recent tasks (/logs --all)"),
     "credit": (ws_command("credit"), "today's AI budget of this key"),
     "setup": (ws_command("setup"), "change agents, models, routines from a JSON file (/setup export|plan|apply FILE)"),
@@ -402,10 +403,10 @@ COMMANDS = {
 }
 HARNESS = ("help", "model", "config", "status", "context", "cost", "tools", "permissions", "sandbox", "clear", "compact", "resume",
            "init", "doctor", "exit")
-WORKSPACE = ("ws", "agents", "ask", "workflows", "approvals", "routines", "connections", "db", "logs", "credit", "setup")
+WORKSPACE = ("ws", "agents", "ask", "rag", "workflows", "approvals", "routines", "connections", "db", "logs", "credit", "setup")
 SIGNIN = ("login", "logout", "workspace")
 ALIASES = {"quit": "exit", "q": "exit", "h": "help", "?": "help", "new": "clear", "reset": "clear", "continue": "resume",
-           "settings": "config", "usage": "cost", "wf": "workflows", "switch": "workspace"}
+           "settings": "config", "usage": "cost", "wf": "workflows", "switch": "workspace", "kb": "rag"}
 
 
 def run(app, line: str) -> bool:

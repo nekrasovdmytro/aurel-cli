@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
+import sys
 import time
 
 from .. import cli
@@ -20,7 +22,7 @@ from .models.base import ModelError
 
 LATEST = f"https://api.github.com/repos/{installed.REPO}/releases/latest"
 DAY = 24 * 3600
-USAGE = __doc__.split("\n\n", 1)[1].split("\n\n", 1)[0]
+USAGE = ("aurel update [--cached|--apply [--yes]]   check for a newer release (with --apply: run the detected upgrade command)")
 
 
 def version_tuple(text: str) -> tuple:
@@ -80,16 +82,57 @@ def summary(info: dict, how: str = "") -> str:
             f"\nUpgrade: {installed.upgrade_command(how)}")
 
 
+def _run_upgrade(cmd: str) -> int:
+    """Execute the detected upgrade command via the system shell; returns exit code (tests monkeypatch this)."""
+    return subprocess.run(cmd, shell=True).returncode
+
+
+def apply_upgrade(info: dict, *, yes: bool = False, how: str = "", ask=input) -> int:
+    """Run the upgrade command for the current install method after confirmation (unless yes=True)."""
+    if not newer(info["latest"]):
+        print(f"aurel {cli.VERSION} is already the latest version.")
+        return 0
+    cmd = installed.upgrade_command(how)
+    print(summary(info, how))
+    if not yes:
+        if not sys.stdin.isatty():
+            cli.die(f"Non-interactive shell — pass --yes to run automatically, or run manually:\n  {cmd}")
+        try:
+            ans = ask("Run this upgrade command now? [y/N] ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            ans = ""
+        if ans not in ("y", "yes"):
+            print("Upgrade cancelled.")
+            return 0
+    rc = _run_upgrade(cmd)
+    if rc != 0:
+        cli.die(f"✗ Upgrade command exited with code {rc}: {cmd}", rc)
+    print("✓ Upgrade complete. Run `aurel --version` to verify.")
+    return 0
+
+
 def c_update(a: list) -> None:
-    if a not in ([], ["--cached"]):
+    allowed = {"--cached", "--apply", "--yes", "-y"}
+    if any(x not in allowed for x in a) or ("--cached" in a and "--apply" in a):
         cli.die(USAGE)
-    if a == ["--cached"]:
+    if "--cached" in a:
         info = cached()
         if not info:
             cli.die("No answer from the last day — run `aurel update` to ask GitHub.")
-    else:
-        try:
-            info = check()
-        except ModelError as e:
-            cli.die(f"✗ Couldn't ask GitHub for the latest version ({e}). Releases: https://github.com/{installed.REPO}/releases")
+        print(summary(info))
+        return
+    try:
+        info = check()
+    except ModelError as e:
+        cli.die(f"✗ Couldn't ask GitHub for the latest version ({e}). Releases: https://github.com/{installed.REPO}/releases")
+    if "--apply" in a:
+        apply_upgrade(info, yes=("--yes" in a or "-y" in a))
+        return
     print(summary(info))
+
+
+def c_upgrade(a: list) -> None:
+    """Alias for `aurel update --apply [--yes]`."""
+    if any(x not in ("--yes", "-y") for x in a):
+        cli.die("aurel upgrade [--yes]   check GitHub and run the detected upgrade command")
+    c_update(["--apply"] + list(a))

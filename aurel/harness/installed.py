@@ -20,6 +20,7 @@ PACKAGE = Path(__file__).resolve().parent.parent          # …/aurel
 UPGRADE = {
     "brew": "brew upgrade aurel",
     "pipx": "pipx upgrade aurel-cli",
+    "uv": "uv tool upgrade aurel-cli",
     "curl": f"curl -fsSL {INSTALLER} | sh",
     "source": f"git -C {PACKAGE.parent} pull",
     "pip": f"{Path(sys.executable).name} -m pip install -U aurel-cli",
@@ -27,7 +28,7 @@ UPGRADE = {
 
 
 def method(package: Path = PACKAGE, prefix: Path | None = None) -> str:
-    """brew | pipx | curl | source | pip — worked out from where the package and its Python live."""
+    """brew | pipx | uv | curl | source | pip — worked out from where the package and its Python live."""
     prefix = Path(prefix or sys.prefix).resolve()
     if "Cellar" in package.parts:
         return "brew"
@@ -35,6 +36,8 @@ def method(package: Path = PACKAGE, prefix: Path | None = None) -> str:
         return "curl"
     if prefix.parent.name == "venvs" and "pipx" in prefix.parts:
         return "pipx"
+    if prefix.parent.name == "tools" and "uv" in prefix.parts:
+        return "uv"
     if (package.parent / ".git").exists() and (package.parent / "pyproject.toml").is_file():
         return "source"
     return "pip"

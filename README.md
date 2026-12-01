@@ -1,10 +1,15 @@
-# aurel
+# aurel — Terminal AI Agent CLI for Local Dev, Private VPS/VPN Agents, RAG & 100+ Connectors
 
-**An open agent harness for your terminal — like Claude Code or Codex — that also works with every connection of your Aurel
-workspace.** It reads and changes code in the folder you start it in, runs commands in a sandbox, and can use your workspace's
-Gmail, CRM, calendar, shop … — but anything that sends, posts, pays or deletes only becomes a draft that a person approves.
+[![CI](https://github.com/nekrasovdmytro/aurel-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/nekrasovdmytro/aurel-cli/actions/workflows/ci.yml)
+[![Published Installs](https://github.com/nekrasovdmytro/aurel-cli/actions/workflows/published.yml/badge.svg)](https://github.com/nekrasovdmytro/aurel-cli/actions/workflows/published.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](pyproject.toml)
 
-Python's standard library only (3.9+), MIT licensed, every module short and written to be read.
+**An open-source, zero-dependency terminal agent harness — like Claude Code or Codex — built for local sandboxed coding and secure connections to hosted or private-VPN/VPS [Aurel](https://ai-agents-farm.de/cli) workspaces.**
+
+Start `aurel` in any repository to read, search and edit code inside an OS sandbox (`sandbox-exec` / `bwrap`) with any model (Anthropic, OpenRouter, OpenAI, Ollama, LM Studio, or workspace credit). Pair it with your Aurel workspace to query private **RAG knowledge bases** (`aurel rag`), call **100+ connectors** (`ws.<connection>.<tool>`), run **multi-trigger workflows**, and manage workspace **setup as code** — while every outbound send, post, payment or delete becomes a `✅` draft that only a human can approve.
+
+Python standard library only (3.9+, 0 third-party packages), MIT licensed · Dev console & docs: **[ai-agents-farm.de/cli](https://ai-agents-farm.de/cli)** · Test Matrix: **[docs/TEST-MATRIX.md](docs/TEST-MATRIX.md)**.
 
 ## 30-second quick start
 
@@ -127,16 +132,17 @@ OpenAI) → Ollama / LM Studio on this computer.
 
 | command | what |
 |---|---|
-| `aurel doctor [--offline]` | install, Python, PATH, updates, workspace + key, the model, sandbox, settings files — and what to do |
-| `aurel update [--cached]` | is there a newer release, and the one command that upgrades this copy (it never changes itself) |
+| `aurel doctor [--offline]` | install, Python, PATH, TLS/CA (`AUREL_CA_BUNDLE`), updates, workspace + key, model, sandbox, settings |
+| `aurel update [--cached\|--apply [--yes]]` · `aurel upgrade` | check GitHub for a newer release, or run the detected upgrade command (`brew`/`curl`/`pipx`/`uv`/`git`) |
 | `aurel --version` · `aurel --help` | |
 
 **The workspace**
 
 | command | what |
 |---|---|
-| `aurel login [URL] [--name N]` · `aurel use N` · `aurel workspaces` · `aurel logout [N]` | connect workspaces (a code you approve in the panel · `--key` to paste one), switch between them, forget one on this computer |
+| `aurel login [URL] [--name N]` · `aurel use N` · `aurel workspaces` · `aurel logout [N]` | connect cloud or private VPS/VPN workspaces (device code or `--key`), switch, forget |
 | `aurel ws` · `aurel status` · `aurel agents` · `aurel models --workspace` | what is in the workspace |
+| `aurel rag "QUERY" [--collection C] [-k N] [--json]` · `aurel rag status` | search the workspace's private RAG knowledge base & inspect indexed collections |
 | `aurel ask AGENT "…"` | one message to an agent, its answer |
 | `aurel task "…" [--agent A] [--wait 60]` · `aurel chat [AGENT]` | give an agent a job, talk to one |
 | `aurel approvals` | drafts waiting for a person (approve them in Telegram or the panel) |

@@ -4,6 +4,24 @@ All notable changes. Versions follow [semantic versioning](https://semver.org); 
 
 ## Unreleased
 
+## 0.3.1 — 2026-12-01
+
+First-class RAG search, private VPN/VPS custom CA support, one-command upgrades, and a full automated test matrix.
+
+### Added
+- `aurel rag "QUERY" [--collection C] [--source S] [-k N] [--json]` and `aurel rag status` (plus REPL `/rag` and `/kb`) to query
+  the connected workspace's private RAG knowledge base directly from the shell.
+- `aurel update --apply [--yes]` and `aurel upgrade [--yes]` to run the detected upgrade command for your installation method
+  (`brew`, `curl`, `pipx`, `uv`, `source`, `pip`) after confirmation.
+- `uv` tool install detection (`uv tool upgrade aurel-cli`).
+- `AUREL_CA_BUNDLE` (and `SSL_CERT_FILE`) TLS support across workspace API and model HTTP clients for private WireGuard/Tailscale
+  VPN and corporate PKI deployments, plus `TLS CA bundle` verification in `aurel doctor`.
+- Automated functional test matrix in `tests/test_matrix.py` and documentation in `docs/TEST-MATRIX.md`.
+
+### Fixed
+- `aurel agents` now queries `GET /v1/agents` first (working with `tasks` and `read` keys, showing live busy state and daily runs)
+  and falls back to `/v1/setup` only on older workspaces.
+
 ## 0.3.0 — 2026-11-28
 
 aurel works the same with or without a workspace: the harness has the slash commands people know from Claude Code and Codex,

@@ -10,6 +10,7 @@ are read. `aurel doctor --offline` skips everything that goes over the network.
 from __future__ import annotations
 
 import json
+import os
 import platform
 import shutil
 import stat
@@ -167,10 +168,20 @@ def check_sessions() -> list:
     return [Check(OK, "conversations", note)]
 
 
+def check_tls() -> list:
+    ca = os.environ.get("AUREL_CA_BUNDLE") or ""
+    if not ca:
+        return []
+    p = Path(ca)
+    if p.is_file() and os.access(p, os.R_OK):
+        return [Check(OK, "TLS CA bundle", str(p))]
+    return [Check(BAD, "TLS CA bundle", f"{ca} — file not found or unreadable (check AUREL_CA_BUNDLE)")]
+
+
 def run(offline: bool = False) -> list:
     """Every check, in the order they are printed."""
     cfg, root = config.load(), paths.project_root()
-    out = check_install()
+    out = check_install() + check_tls()
     if not offline:
         out += check_update() + check_workspace()
     out += check_model(cfg, root, offline) + check_sandbox(cfg, root) + check_files(root) + check_sessions()

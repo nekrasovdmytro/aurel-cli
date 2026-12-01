@@ -68,8 +68,23 @@ git pull                                 # later
 
 ## Upgrading
 
-`aurel update` asks GitHub for the latest release and prints the command for the way you installed — `brew upgrade aurel`,
-`pipx upgrade aurel-cli`, the curl line again, or `git pull`. aurel never changes itself.
+`aurel update` asks GitHub for the latest release and prints the exact command for how you installed (`brew upgrade aurel`,
+`pipx upgrade aurel-cli`, `uv tool upgrade aurel-cli`, the `curl` line, or `git pull`). To check and run the upgrade right away:
+
+```bash
+aurel update --apply          # asks [y/N] before running the detected upgrade command
+aurel upgrade --yes           # alias; runs non-interactively
+```
+
+## Private VPN / VPS & custom CA
+
+Connecting to a self-hosted workspace behind WireGuard, Tailscale, or a corporate CA? Point `AUREL_CA_BUNDLE` (or `SSL_CERT_FILE`)
+to your PEM certificate bundle:
+
+```bash
+export AUREL_CA_BUNDLE=/etc/ssl/certs/company-ca.pem
+aurel doctor                  # verifies the CA file, workspace TLS, model and sandbox
+```
 
 ## Uninstalling
 

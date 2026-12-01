@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aurel-cli"
 dynamic = ["version"]          # from aurel/cli.py VERSION — the one place the version is written
-description = "An open agent harness for the terminal (Claude Code / Codex style) that works with every connection of your Aurel workspace."
+description = "Open-source terminal AI agent harness (zero dependencies) for local sandboxed coding and secure connections to private VPS/VPN Aurel workspaces, RAG knowledge bases, and 100+ connectors."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dependencies = []              # Python's standard library only — always
 authors = [{ name = "Dmytro Nekrasov" }]
-keywords = ["agent", "cli", "llm", "claude", "harness", "aurel"]
+keywords = ["ai-agent", "cli", "terminal", "llm", "rag", "mcp", "claude", "codex", "harness", "sandbox", "self-hosted", "vps", "vpn", "connectors", "aurel"]
 classifiers = [
   "Environment :: Console",
   "Intended Audience :: Developers",
@@ -20,10 +20,14 @@ classifiers = [
   "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Build Tools",
+  "Topic :: Utilities",
 ]
 
 [project.urls]
-Homepage = "https://github.com/nekrasovdmytro/aurel-cli"
+Homepage = "https://ai-agents-farm.de/cli"
+Repository = "https://github.com/nekrasovdmytro/aurel-cli"
+Documentation = "https://github.com/nekrasovdmytro/aurel-cli#readme"
 Changelog = "https://github.com/nekrasovdmytro/aurel-cli/blob/main/CHANGELOG.md"
 Issues = "https://github.com/nekrasovdmytro/aurel-cli/issues"
 

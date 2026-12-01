@@ -321,6 +321,90 @@ def c_db(ln: Link, a: list, say) -> None:
     say(f"{len(rows)} row(s)" + (f" of {total}" if total is not None else ""))
 
 
+def c_rag(ln: Link, a: list, say) -> None:
+    """rag status [--json] · rag "QUERY" [--source S] [--collection C] [-k N] [--json] — query workspace RAG knowledge."""
+    if not a:
+        say('Usage: rag status [--json] · rag "QUERY" [--source S] [--collection C] [-k N] [--json]')
+        return
+    as_json = "--json" in a
+    if a[0] == "status":
+        r = ln.post("/v1/tools/knowledge_status", {"args": {}}, timeout=30) or {}
+        if r.get("status") != "done":
+            say(f"✗ {r.get('reason') or r.get('error') or 'knowledge_status unavailable'}")
+            return
+        res = r.get("result") or {}
+        if as_json:
+            say(json.dumps(res, ensure_ascii=False, indent=1))
+            return
+        docs = res.get("docs", 0)
+        folders = len(res.get("folders") or [])
+        mode = res.get("source_mode") or "hybrid"
+        say(f"Knowledge base: {docs} document(s) · {folders} folder(s) · mode: {mode}")
+        bd = res.get("breakdown")
+        if isinstance(bd, dict) and bd:
+            say("  sources    " + ", ".join(f"{k} ({v})" for k, v in bd.items()))
+        colls = res.get("collections")
+        if isinstance(colls, list) and colls:
+            say("  collections " + ", ".join(str(c.get("name") if isinstance(c, dict) else c) for c in colls))
+        return
+    # parse query + optional flags (--source, --collection, -k, --json)
+    source = collection = ""
+    k = 8
+    words = []
+    i = 0
+    while i < len(a):
+        tok = a[i]
+        if tok == "--json":
+            i += 1
+        elif tok in ("--source", "-s") and i + 1 < len(a):
+            source = a[i + 1]
+            i += 2
+        elif tok in ("--collection", "-c") and i + 1 < len(a):
+            collection = a[i + 1]
+            i += 2
+        elif tok in ("-k", "--limit") and i + 1 < len(a):
+            try:
+                k = max(1, min(20, int(a[i + 1])))
+            except ValueError:
+                say(f"✗ invalid -k value: {a[i + 1]}")
+                return
+            i += 2
+        else:
+            words.append(tok)
+            i += 1
+    query = " ".join(words).strip()
+    if not query:
+        say('Usage: rag status [--json] · rag "QUERY" [--source S] [--collection C] [-k N] [--json]')
+        return
+    args: dict = {"query": query, "k": k}
+    if source:
+        args["source"] = source
+    if collection:
+        args["collection"] = collection
+    r = ln.post("/v1/tools/knowledge_search", {"args": args}, timeout=60) or {}
+    if r.get("status") != "done":
+        say(f"✗ {r.get('reason') or r.get('error') or 'knowledge_search failed'}")
+        return
+    hits = r.get("result") or []
+    if as_json:
+        say(json.dumps(hits, ensure_ascii=False, indent=1))
+        return
+    if not isinstance(hits, list) or not hits:
+        say(f"No RAG matches for «{query}».")
+        return
+    for idx, h in enumerate(hits, 1):
+        if not isinstance(h, dict):
+            say(f"  {idx}. {_first(h, 140)}")
+            continue
+        score = f"[{float(h['score']):.2f}] " if isinstance(h.get("score"), (int, float)) else ""
+        title = h.get("title") or h.get("path") or h.get("source") or "match"
+        src = f" · {h['source']}" if h.get("source") and h.get("source") != title else ""
+        say(f"  {idx}. {score}{title}{src}")
+        snippet = _first(h.get("text") or h.get("snippet") or h.get("content") or "", 160)
+        if snippet:
+            say(f"     {snippet}")
+
+
 def c_logs(ln: Link, a: list, say) -> None:
     pr = _quiet(ln.get, "/v1/problems" + ("?all=true" if "--all" in a else ""))
     if pr is not None:
@@ -410,6 +494,7 @@ COMMANDS = {
     "routines": (c_routines, "automations: when they run, on/off"),
     "connections": (c_connections, "what the workspace is connected to"),
     "db": (c_db, "the workspace database (/db · /db TABLE [words])"),
+    "rag": (c_rag, 'search workspace RAG knowledge (/rag "QUERY" · /rag status)'),
     "logs": (c_logs, "problems + recent tasks (/logs --all)"),
     "credit": (c_credit, "today's AI budget of this key"),
     "setup": (c_setup, "setup export|plan|apply FILE — change the workspace from a JSON file"),

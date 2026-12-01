@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 from typing import Iterator
 
+from ... import cli
 from .base import ModelError
 
 RETRY = (408, 429, 500, 502, 503, 504, 529)      # 529 = Anthropic «overloaded»
@@ -33,13 +34,23 @@ def _error_text(code: int, raw: bytes) -> str:
     return f"HTTP {code}: {str(msg)[:300]}"
 
 
+def _ssl_ctx(url: str):
+    if not url.startswith("https://"):
+        return None
+    try:
+        return cli.ssl_context()
+    except cli.ApiError as e:
+        raise ModelError(str(e.detail), 0) from None
+
+
 def post(url: str, body: dict, headers: dict, timeout: int = 300, retries: int = 4, notice=None):
     """POST JSON and return the open response. `notice(text)` is told about each retry."""
     data = json.dumps(body).encode()
+    ctx = _ssl_ctx(url)
     for attempt in range(retries + 1):
         req = urllib.request.Request(url, data=data, method="POST", headers={"Content-Type": "application/json", **headers})
         try:
-            return urllib.request.urlopen(req, timeout=timeout)
+            return urllib.request.urlopen(req, timeout=timeout, context=ctx)
         except urllib.error.HTTPError as e:
             text = _error_text(e.code, e.read())
             if e.code not in RETRY or attempt == retries:
@@ -61,8 +72,9 @@ def post(url: str, body: dict, headers: dict, timeout: int = 300, retries: int =
 def get_json(url: str, headers: dict, timeout: float = 8):
     """GET a JSON document (model lists). No retries: lists are shown to the person, who can simply ask again."""
     req = urllib.request.Request(url, headers={"User-Agent": "aurel-cli", **headers})
+    ctx = _ssl_ctx(url)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         raise ModelError(_error_text(e.code, e.read()), e.code) from None
