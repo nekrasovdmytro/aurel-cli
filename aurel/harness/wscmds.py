@@ -6,6 +6,7 @@
   workflows                             list (--all: drafts too) · show ID · run ID [JSON | name=value …] [--test] [--mock]
                                         · runs ID · watch RUN (live steps until it ends)
   approvals                             drafts waiting for ✅ — the owner approves them in Telegram or the panel, never aurel
+  governance [--agent A] [--all]        who decides what: the workspace's controls + every tool's verdict (runs · auto · ✅ · blocked)
   routines                              automations: when they start, on/off, last run
   connections                           what the workspace is connected to + saved credentials (names only)
   db [TABLE [WORDS]]                    the workspace database: tables, or rows of one table
@@ -259,6 +260,38 @@ def c_approvals(ln: Link, a: list, say) -> None:
         say(f"Approve or refuse them in Telegram or the panel: {ln.panel('approvals')}")
 
 
+MARK = {"ok": "✓", "warn": "⚠", "bad": "✗"}
+VERDICT = {"runs": ("📖", "runs now"), "auto": ("🤖", "runs by itself (agent autonomy, daily cap)"), "approval": ("✅", "waits for a person's ✅"),
+           "blocked": ("⛔", "blocked by the owner's rules")}
+
+
+def c_governance(ln: Link, a: list, say) -> None:
+    """GET /v1/governance — the controls (mapped to EU AI Act, NIST AI RMF, ISO/IEC 42001, OWASP LLM Top 10) and the tool verdicts."""
+    agent = a[a.index("--agent") + 1] if "--agent" in a and a.index("--agent") + 1 < len(a) else ""
+    d = ln.get("/v1/governance" + (f"?agent={urllib.parse.quote(agent)}" if agent else ""))
+    say(f"🧑‍⚖️ Governance — score {d.get('score', '?')}/100" + ("   ⛔ ON SAFETY HOLD" if d.get("held") else ""))
+    for c in d.get("controls") or []:
+        say(f"  {MARK.get(c.get('status'), '·')} {c.get('title')}" + (f" — {_first(c.get('detail'), 110)}" if c.get("status") != "ok" or "--all" in a else ""))
+    tools = d.get("tools")
+    if tools is None:
+        say("  (this key has no «Connection tools» — tool verdicts are not shown)")
+    else:
+        n = d.get("counts") or {}
+        say(f"\nAgent «{d.get('agent')}»: " + " · ".join(f"{VERDICT[v][0]} {n.get(v, 0)} {v}" for v in VERDICT))
+        for v in ("blocked", "approval", "auto") + (("runs",) if "--all" in a else ()):
+            rows = [t for t in tools if t.get("verdict") == v]
+            if rows:
+                say(f"  {VERDICT[v][0]} {VERDICT[v][1]}:")
+                for t in rows[:60]:
+                    say(f"     {t.get('connector')}.{t.get('tool'):<28} {t.get('risk', ''):<8} {_first(t.get('why'), 70)}")
+                if len(rows) > 60:
+                    say(f"     … +{len(rows) - 60} more")
+        if "--all" not in a:
+            say("  (look-ups that just run are hidden — --all shows them)")
+    say(f"\nFrom this terminal: {d.get('key') or 'look-ups run, everything else becomes a ✅ draft.'}")
+    say(f"Change the rules in the panel: {ln.panel('governance')}")
+
+
 def _when(t: dict) -> str:
     kind = t.get("kind") or "?"
     if kind == "event":
@@ -491,6 +524,7 @@ COMMANDS = {
     "ask": (c_ask, "one message to an agent (/ask NAME text)"),
     "workflows": (c_workflows, "list · show ID · run ID [name=value] [--test] · runs ID · watch RUN"),
     "approvals": (c_approvals, "drafts waiting for ✅ (approve them in Telegram or the panel)"),
+    "governance": (c_governance, "who decides what: controls + tool verdicts (--agent A · --all)"),
     "routines": (c_routines, "automations: when they run, on/off"),
     "connections": (c_connections, "what the workspace is connected to"),
     "db": (c_db, "the workspace database (/db · /db TABLE [words])"),

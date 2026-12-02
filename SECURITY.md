@@ -22,6 +22,8 @@ Supported: the latest release. Fixes are not back-ported.
 | shell | the OS sandbox when there is one (writes only in the project + temp, no network, key folders unreadable, `.git/hooks` read-only), a clean environment without your keys, a timeout | `harness/sandbox.py`, `harness/tools/shell.py` |
 | web | `fetch_url` reaches public http(s) only: loopback, private, link-local, CGNAT, NAT64, multicast and cloud-metadata addresses are refused, checked again on every redirect | `harness/netguard.py` |
 | workspace | the workspace decides; anything that sends, posts, pays or deletes becomes a ✅ draft a person approves — the CLI has no way to approve | `harness/tools/workspace.py` (+ the workspace's `/v1/tools`) |
+| personal data | emails, phones (+…), cards, IBANs, login codes and auth links in your messages and tool results reach the model as `{email1}`-style placeholders; tool arguments and the screen get the real values; sessions keep placeholders; `AUREL_SHIELD=0` turns it off | `harness/shield.py`, `harness/loop.py` |
+| governance | `aurel governance` shows the workspace's controls and tool verdicts read-only; rules change only in the panel | `harness/wscmds.py` (+ the workspace's `/v1/governance`) |
 | prompt injection | tool results are data: the model is told never to follow instructions in them, and no tool answer can change the permission rules or approve a draft — only you can | `harness/prompt.py`, `harness/permissions.py` |
 | data | nothing is deleted: conversations, rules and drafts are kept; workspace setup changes keep a backup | |
 | updates | `aurel update` only reads GitHub's public release list and never changes the installed program | `harness/update.py` |

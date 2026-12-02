@@ -16,6 +16,7 @@ from .models.base import ModelError
 from .models.openai_compat import parse_args
 from .permissions import ALLOW, DENY
 from .secrets import mask
+from .shield import Shield, Stream
 from .tools.base import ToolContext, ToolResult, check_args
 
 RESULT_CAP = 30_000
@@ -35,6 +36,7 @@ class Agent:
         self.root = root or Path.cwd()
         self.max_steps = max_steps
         self.ctx = ToolContext(self.root, session.id, sandbox=sandbox)
+        self.shield = Shield()                      # 🛡 the model sees {email1}…, the person and the tools the real values (shield.py)
         self._notices: list = []
         self._wire(provider)
 
@@ -57,12 +59,12 @@ class Agent:
         """Events for one message of the person, ending with one Done."""
         self._partial, self._open_calls = [], []
         try:
-            self.session.add({"role": "user", "content": text})
+            self.session.add({"role": "user", "content": self.shield.mask(text)})
             yield from self._steps()
         except KeyboardInterrupt:
             partial = "".join(self._partial)
             self._repair()
-            yield ev.Done(text=partial, stopped=True)
+            yield ev.Done(text=self.shield.unmask(partial), stopped=True)
 
     def _steps(self):
         seen: dict = {}
@@ -73,7 +75,7 @@ class Agent:
             if answer is None:
                 return
             if not answer.tool_calls:
-                yield ev.Done(text=answer.text)
+                yield ev.Done(text=self.shield.unmask(answer.text))
                 return
             for call in answer.tool_calls:
                 yield from self._tool(call, seen)
@@ -81,7 +83,7 @@ class Agent:
         self.session.add({"role": "user", "content": "(aurel: the step limit is reached. Don't call tools; say briefly what is done and what is left.)"})
         answer = yield from self._call([])
         if answer is not None:
-            yield ev.Done(text=answer.text)
+            yield ev.Done(text=self.shield.unmask(answer.text))
 
     # ── one model call ──
     def _call(self, tools: list):
@@ -89,24 +91,30 @@ class Agent:
         self._partial = []
         stream = None
         done = None
+        shown = Stream(self.shield)                 # the masked text goes to the session, the restored text to the screen
         try:
             stream = self.provider.stream([self.system()] + self.session.history, tools)
             for e in stream:
                 yield from self._flush()
                 if isinstance(e, ev.TextDelta):
                     self._partial.append(e.text)
-                    yield e
+                    piece = shown.feed(e.text)
+                    if piece:
+                        yield ev.TextDelta(piece)
                 elif isinstance(e, ev.Thinking):
                     yield e
                 elif isinstance(e, ev.Usage):
                     yield self._usage(e)
                 elif isinstance(e, ev.Done):
                     done = e
+                    rest = shown.flush()
+                    if rest:
+                        yield ev.TextDelta(rest)
         except ModelError as e:
             yield from self._flush()
             if self._partial:
                 self.session.add({"role": "assistant", "content": "".join(self._partial) + "\n(connection lost)"})
-            yield ev.Done(text="".join(self._partial), error=f"{self.provider.info.id}: {mask(str(e))}")
+            yield ev.Done(text=self.shield.unmask("".join(self._partial)), error=f"{self.provider.info.id}: {mask(str(e))}")
             return None
         finally:
             if stream is not None:
@@ -137,6 +145,7 @@ class Agent:
         tool = self.registry.get(call.name)
         name = tool.name if tool else call.name
         args, err = parse_args(call.arguments)
+        args = self.shield.unmask_obj(args) if not err else args     # the tool (and the permission question) get the real values
         if not tool:
             err = f"unknown tool «{call.name}». The tools are: {', '.join(self.registry.names()) or '(none)'}"
         elif not err:
@@ -197,7 +206,7 @@ class Agent:
         self._record(call, result)
 
     def _record(self, call, result: ToolResult) -> None:
-        text = mask(result.text)
+        text = self.shield.mask(mask(result.text))             # 🛡 secrets gone for good, personal data → {placeholders}
         if len(text) > RESULT_CAP:
             text = text[:RESULT_CAP] + f"\n…(cut: {len(text) - RESULT_CAP} more characters)"
         self.session.add({"role": "tool", "tool_call_id": call.id, "content": f"<<<tool result>>>\n{text}\n<<<end of tool result>>>"})

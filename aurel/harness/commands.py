@@ -390,6 +390,7 @@ COMMANDS = {
     "ask": (ws_command("ask"), "talk to one agent (/ask NAME text — the chat goes on per agent)"),
     "workflows": (ws_command("workflows"), "list · show ID · run ID [name=value] [--test] · runs ID · watch RUN"),
     "approvals": (c_approvals, "drafts waiting for ✅ (the owner approves them in Telegram or the panel)"),
+    "governance": (ws_command("governance"), "who decides what: the workspace's controls + every tool's verdict (--agent A · --all)"),
     "routines": (ws_command("routines"), "automations: when they run, on/off, last run"),
     "connections": (ws_command("connections"), "what the workspace is connected to"),
     "db": (ws_command("db"), "the workspace database (/db · /db TABLE [words])"),
@@ -403,10 +404,10 @@ COMMANDS = {
 }
 HARNESS = ("help", "model", "config", "status", "context", "cost", "tools", "permissions", "sandbox", "clear", "compact", "resume",
            "init", "doctor", "exit")
-WORKSPACE = ("ws", "agents", "ask", "rag", "workflows", "approvals", "routines", "connections", "db", "logs", "credit", "setup")
+WORKSPACE = ("ws", "agents", "ask", "rag", "workflows", "approvals", "governance", "routines", "connections", "db", "logs", "credit", "setup")
 SIGNIN = ("login", "logout", "workspace")
 ALIASES = {"quit": "exit", "q": "exit", "h": "help", "?": "help", "new": "clear", "reset": "clear", "continue": "resume",
-           "settings": "config", "usage": "cost", "wf": "workflows", "switch": "workspace", "kb": "rag"}
+           "settings": "config", "usage": "cost", "wf": "workflows", "switch": "workspace", "kb": "rag", "gov": "governance"}
 
 
 def run(app, line: str) -> bool:

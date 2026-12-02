@@ -58,7 +58,7 @@ def c_do(a: list) -> None:
 
 cli.CMDS.update({"link": c_link, "harness": c_harness, "do": c_do, "models": modelcmds.c_models, "keys": modelcmds.c_keys,
                  "doctor": doctor.c_doctor, "update": update.c_update, "upgrade": update.c_upgrade})
-cli.CMDS.update({n: wscmds.cli_command(n) for n in ("ws", "ask", "rag", "workflows", "approvals", "routines", "connections", "db", "logs", "credit")})
+cli.CMDS.update({n: wscmds.cli_command(n) for n in ("ws", "ask", "rag", "workflows", "approvals", "governance", "routines", "connections", "db", "logs", "credit")})
 
 
 def main(argv=None) -> None:

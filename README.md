@@ -77,6 +77,12 @@ Workspace commands without a workspace print one line on how to connect one; eve
   Without a sandbox every shell command asks.
 - **Sends become approvals.** Whatever an agent wants to send, post, pay or delete in the workspace becomes a draft that a person
   approves in Telegram or the panel. The CLI can't approve drafts, not even with `--yes`.
+- **Who decides what.** `aurel governance` (`/governance`) shows the workspace's controls (mapped to EU AI Act, NIST AI RMF,
+  ISO/IEC 42001, OWASP LLM Top 10) and every tool's verdict: runs · runs by itself · waits for ✅ · blocked. The owner sets the rules
+  in the panel → Governance; the CLI only reads them.
+- **Personal data stays out of the model.** Emails, phone numbers, cards, IBANs, login codes and reset links in your messages and in
+  tool results reach the model as `{email1}`, `{phone1}` …; tools and your screen get the real values back. Saved conversations keep
+  the placeholders. `AUREL_SHIELD=0` switches it off (e.g. for a local model).
 - **Keys stay secret.** In the macOS Keychain (elsewhere `~/.aurel/*.json`, mode 600) or the environment; never on a command line,
   masked in every printed line, saved conversation and model message.
 - **Nothing is deleted.** Conversations, rules and drafts are kept; workspace setup changes keep a backup and can be undone.
@@ -111,6 +117,7 @@ More: [SECURITY.md](SECURITY.md) (also how to report a problem).
 | `/login URL` · `/logout [NAME]` · `/workspace [NAME]` | connect a workspace (code → approve in the panel) · forget one · list / switch |
 | `/ws` · `/agents` · `/ask AGENT text` | the workspace at a glance · the team · talk to one agent (the chat goes on) |
 | `/workflows` · `show ID` · `run ID [name=value …] [--test]` · `runs ID` · `watch RUN` | list, run with inputs, follow a run step by step |
+| `/governance` | who decides what: controls + tool verdicts (`--agent A` · `--all`) |
 | `/approvals` · `/routines` · `/connections` · `/db [TABLE]` · `/logs` · `/credit` | drafts waiting for a person · automations · connections · the database · problems · today's AI budget |
 | `/setup export\|plan\|apply FILE` | change agents, models, access and routines from a JSON file (plan first, a backup is kept) |
 
@@ -146,6 +153,7 @@ OpenAI) → Ollama / LM Studio on this computer.
 | `aurel ask AGENT "…"` | one message to an agent, its answer |
 | `aurel task "…" [--agent A] [--wait 60]` · `aurel chat [AGENT]` | give an agent a job, talk to one |
 | `aurel approvals` | drafts waiting for a person (approve them in Telegram or the panel) |
+| `aurel governance [--agent A] [--all]` | the workspace's controls + what every tool does for an agent (runs · alone · ✅ · blocked) |
 | `aurel workflows [--all]` · `show ID` · `run ID [name=value …\|JSON] [--test] [--mock]` · `runs ID` · `watch RUN` | list, run with inputs and follow workflows (`aurel run ID '{…}'` still works) |
 | `aurel routines` · `aurel connections` · `aurel db [TABLE [WORDS]]` · `aurel logs [--all]` · `aurel credit` | automations, connections, the workspace database, problems + recent tasks, today's AI budget |
 | `aurel setup export [FILE]` · `plan FILE` · `apply FILE [--yes]` · `backups` · `undo ID` | the workspace setup as one JSON file |
