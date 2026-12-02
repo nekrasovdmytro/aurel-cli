@@ -17,6 +17,8 @@ One file, Python 3.8+, no packages. Keys never go into shell history or the brow
   aurel chat [AGENT]                  talk to an agent (empty line = quit)
   aurel approvals                     drafts waiting for approval (approve them in the chat app or Telegram)
   aurel governance [--agent A] [--all]  who decides what: the workspace's controls + what every tool does (runs · approval · blocked)
+  aurel governance connections [--agent A] · aurel governance set AGENT CONNECTOR level=… · aurel iam
+                                      (with the full aurel package) per-connection policies, change one, agent identities
   aurel workflows · aurel run ID ['{"input":…}'] [--test]
   aurel api GET|POST|PUT PATH ['JSON']  any Workspace API call (/v1/…)
   aurel mcp                           how to add this workspace as an MCP server to Claude Code / Claude Desktop
@@ -41,7 +43,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.3.2"
+VERSION = "0.4.0"
 HOME = Path(os.environ.get("AUREL_HOME") or Path.home() / ".aurel")
 CFG = HOME / "config.json"
 MAC = platform.system() == "Darwin"

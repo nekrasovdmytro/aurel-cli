@@ -1,27 +1,32 @@
-"""The slash commands of the REPL — the harness's own (/model /config /status /context /compact /resume /init /doctor …), the
-workspace's (/ws /agents /ask /workflows /approvals /routines /connections /db /logs /credit /setup — see wscmds.py) and the
-sign-in ones (/login /logout /workspace).
+"""The slash commands of the REPL — the harness's own (/model /config /status /context /compact /resume /export /memory /mode
+/keys /init /doctor /update /shortcuts …), the workspace's (/ws /agents /ask /workflows /approvals /governance /iam /routines
+/connections /db /logs /credit /setup — see wscmds.py) and the sign-in ones (/login /logout /workspace).
 
 Each command is `fn(app, arg) -> None` where `app` is the running repl.App (agent, session, printing). `run()` returns False when the
-REPL should end.
+REPL should end. HINTS holds each command's arguments as the menu shows them ("[…]" = optional; Enter on it runs at once).
+On a terminal `app.pick(title, options, keys, filter)` is the arrow-key menu (None without one: the numbered lists stay).
 """
 from __future__ import annotations
 
 import contextlib
+import getpass
 import io
 import json
 import shlex
+import time
 from pathlib import Path
 
 from .. import cli
-from . import compact, config, doctor, memory, modelcmds, paths, permissions, sandbox, session as sessions, wscmds
-from .models import catalog, registry
+from . import compact, config, doctor, lineedit, memory, modelcmds, paths, permissions, sandbox, session as sessions, update, wscmds
+from .models import catalog, keys, registry
 from .models.base import ModelError
+from .secrets import mask
 from .tools import workspace
 from .ui import money, short
 
 PICK_PER_PROVIDER = 6
 SETTABLE = {"max_steps": int, "context": int, "effort": str, "sandbox": str, "sandbox_net": str}
+CONFIG_VALUES = {"effort": ("low", "medium", "high", "xhigh", "max", "-"), "sandbox": sandbox.MODES, "sandbox_net": sandbox.NETS}
 INIT_PROMPT = """Look at this project and write {name} in its root: the notes a new teammate (or agent) needs before changing anything.
 Read the README, the build/test files and the main folders first. Keep it short (≤ 80 lines), plain and exact:
 - what the project is, in two lines
@@ -42,11 +47,33 @@ def c_help(app, arg: str) -> None:
     if not registry.workspace()[0]:
         app.say("(no workspace connected — the workspace commands say how to connect one; everything else works without it)")
     app.say("Keys: Enter sends · a line ending with \\ continues on the next line · Ctrl+C stops the answer · Ctrl+D or /exit quits")
+    app.say("Also: !command runs a shell command · # note saves to AUREL.md · @path attaches a file · ? or /shortcuts lists the keys")
     app.say("Memory: put notes for the agent in AUREL.md (project root) or ~/.aurel/AUREL.md")
+
+
+def c_shortcuts(app, arg: str) -> None:
+    wide = max(len(k) for k, _ in lineedit.SHORTCUTS)
+    app.say("Keys and prefixes" + ("" if getattr(app, "editor", None) else " (the menus and keys need a real terminal; "
+                                                                           "here: /commands, !, #, @ and \\ work)") + ":")
+    for k, v in lineedit.SHORTCUTS:
+        app.say(f"  {k:<{wide}}  {v}")
 
 
 def c_model(app, arg: str) -> None:
     words = arg.split()
+    if not words and getattr(app, "pick", None):
+        info = app.agent.provider.info
+        app.say(f"Model: {info.id} (context {short(info.context)} tokens) · looking up the models you can use …")
+        opts = [(name, (note + "  ← now" if name == info.id else note).strip()) for e in catalog.scan() if e.ok for name, note in e.models]
+        if not opts:
+            app.say("No other model is ready to use — aurel keys set openrouter|openai|anthropic, or start Ollama.")
+            return
+        now = next((i for i, (name, _) in enumerate(opts) if name == info.id), 0)
+        n = app.pick("Pick a model (type to filter · Enter switches · Esc keeps the current one):", opts, None, True, now)
+        if n is None:
+            app.say(f"Kept {info.id}.")
+            return
+        words = [opts[n][0]]
     if not words:
         info = app.agent.provider.info
         app.say(f"Model: {info.id} (context {short(info.context)} tokens)")
@@ -181,6 +208,16 @@ def c_compact(app, arg: str) -> None:
 
 
 def c_resume(app, arg: str) -> None:
+    if not arg and getattr(app, "pick", None):
+        items = sessions.listing(app.cwd)[:50]
+        if not items:
+            app.say("No saved conversations yet.")
+            return
+        opts = [(f"{x['id']}  {x['title'] or '(empty)'}", "" if x["cwd"] == app.cwd else (Path(x["cwd"]).name or x["cwd"])) for x in items]
+        n = app.pick("Resume which conversation? (type to filter)", opts, None, True)
+        if n is None:
+            return
+        arg = items[n]["id"]
     if not arg:
         items = sessions.listing(app.cwd)[:15]
         if not items:
@@ -214,7 +251,7 @@ def c_config(app, arg: str) -> None:
         except ValueError:
             app.say(f"✗ {key} is a number")
             return
-        ok = {"effort": ("low", "medium", "high", "xhigh", "max", "-"), "sandbox": sandbox.MODES, "sandbox_net": sandbox.NETS}.get(key)
+        ok = CONFIG_VALUES.get(key)
         if ok and v not in ok:
             app.say(f"✗ {key}: one of {', '.join(ok)}")
             return
@@ -251,6 +288,8 @@ def c_status(app, arg: str) -> None:
     app.say("  shell     " + app.agent.ctx.sandbox.describe())
     app.say("  asking    " + ("--yes: writes inside the project run without asking" if app.agent.permissions.yes else
                              "file writes, shell and web pages ask") + " · /permissions")
+    mode = getattr(app.agent.permissions, "mode", permissions.NORMAL)
+    app.say(f"  mode      {mode} — {permissions.MODE_NOTE[mode]} · /mode or Shift+Tab")
     url, _ = registry.workspace()
     ws = app.agent.registry.workspace
     if not url:
@@ -276,6 +315,118 @@ def c_context(app, arg: str) -> None:
     if window:
         bar = int(min(used / window, 1) * 30)
         app.say("  [" + "#" * bar + "." * (30 - bar) + f"]  aurel compacts by itself at {int(compact.THRESHOLD * 100)} % · /compact now")
+
+
+def c_mode(app, arg: str) -> None:
+    perms = app.agent.permissions
+    if arg:
+        if arg not in permissions.MODES:
+            app.say(f"Usage: /mode [{'|'.join(permissions.MODES)}]   (Shift+Tab cycles them on a terminal)")
+            return
+        app.set_mode(arg)
+    for m in permissions.MODES:
+        app.say(("* " if m == perms.mode else "  ") + f"{m:<13} {permissions.MODE_NOTE[m]}")
+    app.say("Shift+Tab cycles the mode · /mode NAME sets it (this session only)")
+
+
+def c_export(app, arg: str) -> None:
+    """The conversation as Markdown (or JSON when the file ends with .json), secrets masked."""
+    path = Path(arg).expanduser() if arg else Path(app.cwd) / f"aurel-{app.session.id}.md"
+    path = path if path.is_absolute() else Path(app.cwd) / path
+    unmask = getattr(app.agent.shield, "unmask", lambda t: t)
+    if path.suffix == ".json":
+        text = json.dumps(app.session.history, ensure_ascii=False, indent=1)
+    else:
+        text = transcript_md(app.session, app.agent.provider.info.id)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(mask(unmask(text)), encoding="utf-8")
+    except OSError as e:
+        app.say(f"✗ can't write {path}: {e}")
+        return
+    app.say(f"Exported {len(app.session.history)} message(s) to {path}")
+
+
+def transcript_md(session, model: str) -> str:
+    """A readable Markdown transcript of a session's history."""
+    out = [f"# aurel conversation {session.id}", "", f"model {model} · exported {time.strftime('%Y-%m-%d %H:%M')}", ""]
+    for m in session.history:
+        role, content = m.get("role"), m.get("content")
+        text = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False) if content else ""
+        if role == "user":
+            out += ["## You", "", text, ""]
+        elif role == "assistant":
+            out += ["## aurel", ""] + ([text, ""] if text else [])
+            for c in m.get("tool_calls") or []:
+                fn = c.get("function") or {}
+                out.append(f"- tool `{fn.get('name')}` {str(fn.get('arguments') or '')[:300]}")
+            if m.get("tool_calls"):
+                out.append("")
+        elif role == "tool":
+            body = text.replace("<<<tool result>>>\n", "").replace("\n<<<end of tool result>>>", "")
+            out += ["```", body[:3000] + ("\n…" if len(body) > 3000 else ""), "```", ""]
+    return "\n".join(out)
+
+
+def c_memory(app, arg: str) -> None:
+    words = arg.split(None, 1)
+    if words[:1] == ["add"]:
+        app.note(words[1] if len(words) > 1 else "")
+        return
+    if words:
+        app.say("Usage: /memory · /memory add TEXT   (# TEXT does the same)")
+        return
+    found = memory.files(Path(app.cwd))
+    for p in found:
+        try:
+            size = p.stat().st_size
+            lines = len(p.read_text(encoding="utf-8", errors="replace").splitlines())
+        except OSError:
+            size, lines = 0, 0
+        app.say(f"  {p}  ({lines} lines, {size:,} bytes)")
+    if not found:
+        app.say("No memory yet — /init writes the project's AUREL.md, or add a note with # TEXT.")
+    app.say(f"Read in this order: {paths.home() / memory.NAME} (yours) → {app.root / memory.NAME} (the project) → the current "
+            "folder's · # TEXT adds a note · edit the files in any editor")
+
+
+def c_keys(app, arg: str) -> None:
+    words = arg.split()
+    if not words:
+        for kind in keys.ENV:
+            src = keys.source(kind)
+            app.say(f"  {kind:<11} {'set — ' + src if src else 'not set — /keys set ' + kind}")
+        app.say("The environment ($…_API_KEY) wins over a saved key. Keys are never shown.")
+        return
+    if words[0] not in ("set", "rm") or len(words) != 2 or words[1] not in keys.ENV:
+        app.say(f"Usage: /keys · /keys set|rm {'|'.join(keys.ENV)}")
+        return
+    kind = words[1]
+    if words[0] == "rm":
+        app.say(f"Forgot the saved {kind} key." if keys.remove(kind) else f"No saved {kind} key.")
+        return
+    try:
+        key = (getpass.getpass(f"Paste the {kind} key (hidden): ") if getattr(app, "editor", None) else app.read("key: ")).strip()
+    except (EOFError, KeyboardInterrupt):
+        app.say("(nothing saved)")
+        return
+    bad = keys.check(key)
+    if bad:
+        app.say(f"✗ {bad}")
+        return
+    app.say(f"Saved the {kind} key in {keys.put(kind, key)}. /model {kind}:… uses it.")
+
+
+def c_update(app, arg: str) -> None:
+    try:
+        info = update.latest()
+    except ModelError as e:
+        app.say(f"✗ couldn't ask GitHub for the latest version ({e})")
+        return
+    for line in update.summary(info).splitlines():
+        app.say(line)
+    if update.newer(info["latest"]):
+        app.say("Upgrade from your shell: aurel update --apply (then start aurel again)")
 
 
 def c_init(app, arg: str) -> None:
@@ -305,6 +456,8 @@ def _quietly(fn, a: list) -> str:
 
 def _rewire(app) -> None:
     """After the workspace changed: drop the old one's tools, load the new one's."""
+    if hasattr(app, "refresh_workspace"):
+        app.refresh_workspace()
     reg = app.agent.registry
     reg.drop(workspace.PREFIX)
     for name in ("approvals", "ws_tools"):
@@ -379,18 +532,25 @@ COMMANDS = {
     "tools": (c_tools, "the tools the agent can use (/tools refresh reloads the workspace's)"),
     "permissions": (c_permissions, "the allow / ask / deny rules (/permissions trust|untrust for the project file)"),
     "sandbox": (c_sandbox, "how shell commands run (/sandbox auto|strict|off · /sandbox net off|local|on)"),
+    "mode": (c_mode, "normal · accept-edits · plan (read-only, the AI proposes a plan) — Shift+Tab cycles"),
     "clear": (c_clear, "start a new conversation (the old one stays saved)"),
     "compact": (c_compact, "summarise the conversation to free space (/compact [what to keep])"),
-    "resume": (c_resume, "list saved conversations or continue one (/resume N)"),
+    "resume": (c_resume, "pick a saved conversation and continue it (/resume N|ID)"),
+    "export": (c_export, "save this conversation as Markdown (or .json) — secrets masked"),
+    "memory": (c_memory, "the AUREL.md notes the agent reads (/memory add TEXT · # TEXT)"),
     "init": (c_init, "write (or improve) AUREL.md — the project notes the agent reads first"),
+    "keys": (c_keys, "your own AI keys: which are set (never shown) · /keys set|rm PROVIDER"),
     "doctor": (c_doctor, "is everything in order (/doctor --offline skips the network)"),
+    "update": (c_update, "is there a newer aurel"),
+    "shortcuts": (c_shortcuts, "the keys, menus and ! # @ prefixes"),
     "exit": (c_exit, "quit (Ctrl+D works too)"),
     "ws": (ws_command("ws"), "the workspace at a glance"),
     "agents": (ws_command("agents"), "the workspace's agents: who is busy"),
     "ask": (ws_command("ask"), "talk to one agent (/ask NAME text — the chat goes on per agent)"),
     "workflows": (ws_command("workflows"), "list · show ID · run ID [name=value] [--test] · runs ID · watch RUN"),
     "approvals": (c_approvals, "drafts waiting for ✅ (the owner approves them in Telegram or the panel)"),
-    "governance": (ws_command("governance"), "who decides what: the workspace's controls + every tool's verdict (--agent A · --all)"),
+    "governance": (ws_command("governance"), "who decides what: controls + tool verdicts · connections [AGENT] · set AGENT CONNECTOR k=v"),
+    "iam": (ws_command("iam"), "agent identities: IAM mode (off · shadow · enforce), issuer, roles, drift"),
     "routines": (ws_command("routines"), "automations: when they run, on/off, last run"),
     "connections": (ws_command("connections"), "what the workspace is connected to"),
     "db": (ws_command("db"), "the workspace database (/db · /db TABLE [words])"),
@@ -402,18 +562,31 @@ COMMANDS = {
     "logout": (c_logout, "forget a workspace on this computer (/logout [NAME])"),
     "workspace": (c_workspace, "list connected workspaces or switch (/workspace NAME)"),
 }
-HARNESS = ("help", "model", "config", "status", "context", "cost", "tools", "permissions", "sandbox", "clear", "compact", "resume",
-           "init", "doctor", "exit")
-WORKSPACE = ("ws", "agents", "ask", "rag", "workflows", "approvals", "governance", "routines", "connections", "db", "logs", "credit", "setup")
+HARNESS = ("help", "model", "config", "status", "context", "cost", "tools", "permissions", "sandbox", "mode", "clear", "compact",
+           "resume", "export", "memory", "init", "keys", "doctor", "update", "shortcuts", "exit")
+WORKSPACE = ("ws", "agents", "ask", "rag", "workflows", "approvals", "governance", "iam", "routines", "connections", "db", "logs",
+             "credit", "setup")
 SIGNIN = ("login", "logout", "workspace")
 ALIASES = {"quit": "exit", "q": "exit", "h": "help", "?": "help", "new": "clear", "reset": "clear", "continue": "resume",
-           "settings": "config", "usage": "cost", "wf": "workflows", "switch": "workspace", "kb": "rag", "gov": "governance"}
+           "settings": "config", "usage": "cost", "wf": "workflows", "switch": "workspace", "kb": "rag", "gov": "governance",
+           "plan": "mode plan", "keys-help": "shortcuts", "save": "export", "upgrade": "update"}
+HINTS = {"model": "[NAME|N|list] [--save|--project]", "config": "[set KEY VALUE]", "tools": "[refresh]", "permissions": "[trust|untrust]",
+         "sandbox": "[auto|strict|off|net off|local|on]", "mode": "[normal|accept-edits|plan]", "compact": "[what to keep]",
+         "resume": "[N|ID]", "export": "[FILE.md|FILE.json]", "memory": "[add TEXT]", "keys": "[set|rm PROVIDER]",
+         "doctor": "[--offline]", "ask": "AGENT TEXT", "rag": "QUERY | status", "workflows": "[list|show|run|runs|watch] [ID]",
+         "governance": "[connections [AGENT] | set AGENT CONNECTOR k=v … | --agent A | --all]", "db": "[TABLE [WORDS]]",
+         "logs": "[--all]", "setup": "[export|plan FILE|apply FILE]", "login": "URL [--key] [--name NAME]", "logout": "[NAME]",
+         "workspace": "[NAME]"}
 
 
 def run(app, line: str) -> bool:
     """Run one /command line. False = quit."""
-    name, _, arg = line[1:].strip().partition(" ")
+    head, *rest = line[1:].strip().split(None, 1)
+    name, arg = head, (rest[0] if rest else "")
     name = ALIASES.get(name, name)
+    if " " in name:                                   # an alias with an argument: /plan = /mode plan
+        name, _, more = name.partition(" ")
+        arg = (more + " " + arg).strip()
     if name not in COMMANDS:
         app.say(f"Unknown command /{name} — /help lists them.")
         return True

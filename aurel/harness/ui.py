@@ -142,8 +142,19 @@ def indent(text: str, pad: str = "    ") -> str:
     return "\n".join(pad + ln for ln in text.splitlines())
 
 
-def ask_dialog(read=input, out=None):
-    """The permission question as a callable for Agent(ask=…): (tool, args, preview, always=rule) → (yes | "always", note)."""
+def ask_choices(always: str = "") -> tuple:
+    """The permission menu: (labels, answers, letter keys). Answers: True, "always", False, "why"."""
+    labels = ["Yes"] + ([f"Yes, always for «{mask(always)}» in this project"] if always else []) + ["No", "No, and tell the AI why"]
+    answers = [True] + (["always"] if always else []) + [False, "why"]
+    keys = {"y": 0, "n": answers.index(False), "e": answers.index("why")}
+    if always:
+        keys["a"] = 1
+    return labels, answers, keys
+
+
+def ask_dialog(read=input, out=None, pick=None):
+    """The permission question as a callable for Agent(ask=…): (tool, args, preview, always=rule) → (yes | "always", note).
+    pick(title, labels, keys) → index | None is the arrow-key menu (on a terminal); without it the letters are typed."""
     def ask(tool, args, preview, always: str = ""):
         o = out or sys.stdout
         on = use_color(o)
@@ -152,6 +163,8 @@ def ask_dialog(read=input, out=None):
                     f"{indent(show_preview(preview, on))}\n")
         else:
             o.write(f"\n  ⚠ {tool.name}: {mask(preview or args_line(args, 300))}\n")
+        if pick:
+            return _menu(pick, read, o, always)
         choice = f"  [a] always «{mask(always)}» in this project" if always else ""
         o.write(f"    [y] yes{choice}  [n] no  [e] no, and tell the AI why\n")
         o.flush()
@@ -170,3 +183,21 @@ def ask_dialog(read=input, out=None):
                 return False, ""
         return False, ""
     return ask
+
+
+def _menu(pick, read, o, always: str):
+    labels, answers, keys = ask_choices(always)
+    o.flush()
+    try:
+        n = pick("    Allow it?", labels, keys)
+    except EOFError:
+        n = None
+    answer = answers[n] if n is not None else False
+    o.write(f"    › {labels[n] if n is not None else 'No'}\n")
+    o.flush()
+    if answer == "why":
+        try:
+            return False, read("    why: ").strip()
+        except EOFError:
+            return False, ""
+    return answer, ""

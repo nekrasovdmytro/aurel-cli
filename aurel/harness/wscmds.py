@@ -7,6 +7,10 @@
                                         · runs ID · watch RUN (live steps until it ends)
   approvals                             drafts waiting for ✅ — the owner approves them in Telegram or the panel, never aurel
   governance [--agent A] [--all]        who decides what: the workspace's controls + every tool's verdict (runs · auto · ✅ · blocked)
+  governance connections [--agent A]    an agent's policy per connection, grouped by category (level, daily cap, hours, checks)
+  governance set AGENT CONNECTOR k=v …  change one policy: level=inherit|read|ask|auto|block max_day=N hours=HH:MM-HH:MM
+                                        checks=a,b allow_to=x,y   (needs a key that may «Also change setup»)
+  iam                                   the workspace's agent identities: mode (off · shadow · enforce), issuer, roles, drift
   routines                              automations: when they start, on/off, last run
   connections                           what the workspace is connected to + saved credentials (names only)
   db [TABLE [WORDS]]                    the workspace database: tables, or rows of one table
@@ -21,6 +25,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import time
 import urllib.parse
 
@@ -266,7 +271,12 @@ VERDICT = {"runs": ("·", "runs now"), "auto": ("*", "runs by itself (agent auto
 
 
 def c_governance(ln: Link, a: list, say) -> None:
-    """GET /v1/governance — the controls (mapped to EU AI Act, NIST AI RMF, ISO/IEC 42001, OWASP LLM Top 10) and the tool verdicts."""
+    """GET /v1/governance — the controls (mapped to EU AI Act, NIST AI RMF, ISO/IEC 42001, OWASP LLM Top 10) and the tool verdicts.
+    `connections` and `set` show and change the per-connection policies of one agent."""
+    if a[:1] == ["connections"]:
+        return c_gov_connections(ln, a[1:], say)
+    if a[:1] == ["set"]:
+        return c_gov_set(ln, a[1:], say)
     agent = a[a.index("--agent") + 1] if "--agent" in a and a.index("--agent") + 1 < len(a) else ""
     d = ln.get("/v1/governance" + (f"?agent={urllib.parse.quote(agent)}" if agent else ""))
     say(f"Governance — score {d.get('score', '?')}/100" + ("   [ON SAFETY HOLD]" if d.get("held") else ""))
@@ -294,6 +304,150 @@ def c_governance(ln: Link, a: list, say) -> None:
         say(f"◆ {mine} rule(s) set for this agent only — they win over the workspace's rules.")
     say(f"\nFrom this terminal: {d.get('key') or 'look-ups run, everything else becomes an approval draft.'}")
     say(f"Change the rules in the panel: {ln.panel('governance')}")
+
+
+LEVELS = ("inherit", "read", "ask", "auto", "block")
+LEVEL_NOTE = {"inherit": "the workspace's rules", "read": "look-ups only", "ask": "every action waits for approval",
+              "auto": "acts by itself (within the caps)", "block": "nothing runs"}
+TOO_OLD = "This workspace is too old for {what} — update it (the owner: Settings → Update), or change it in the panel: {panel}"
+HOURS = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _agent_arg(a: list) -> str:
+    """The agent from `--agent A` or the first plain word."""
+    if "--agent" in a:
+        i = a.index("--agent")
+        return a[i + 1] if i + 1 < len(a) else ""
+    return next((w for w in a if not w.startswith("-")), "")
+
+
+def policy_line(p: dict) -> str:
+    """A connection policy in a few words: level · cap · hours · checks · who it may contact."""
+    p = p or {}
+    bits = [str(p.get("level") or "inherit")]
+    if p.get("max_day"):
+        bits.append(f"max {p['max_day']}/day")
+    if p.get("hours"):
+        bits.append(str(p["hours"]))
+    if p.get("checks"):
+        bits.append("checks " + ",".join(str(c) for c in p["checks"]))
+    if p.get("allow_to"):
+        bits.append("to " + ",".join(str(c) for c in p["allow_to"]))
+    return " · ".join(bits)
+
+
+def connection_row(c: dict) -> str:
+    mark = "✓" if c.get("connected") else "·"
+    tools = f"{c.get('tools') or 0} tools"
+    return f"    {mark} {str(c.get('name')):<16} {str(c.get('state') or ''):<5} {tools:>9}  {policy_line(c.get('policy'))}"
+
+
+def c_gov_connections(ln: Link, a: list, say) -> None:
+    """GET /v1/governance/connections?agent=A — the agent's policy per connection, grouped by category."""
+    agent = _agent_arg(a)
+    try:
+        d = ln.get("/v1/governance/connections" + (f"?agent={urllib.parse.quote(agent)}" if agent else ""))
+    except cli.ApiError as e:
+        if e.status in (404, 405):
+            say(TOO_OLD.format(what="per-connection policies", panel=ln.panel("governance")))
+            return
+        raise
+    say(f"Connections of «{d.get('agent') or agent or '?'}» — ✓ connected · state · tools · policy (level · caps · hours · checks)")
+    n = 0
+    for cat in d.get("categories") or []:
+        rows = cat.get("connections") or []
+        if not rows:
+            continue
+        say(f"  {cat.get('label') or cat.get('key') or 'Other'}")
+        for c in rows:
+            say(connection_row(c))
+            n += 1
+    if not n:
+        say("  (no connections)")
+    say("Levels: " + " · ".join(f"{k} = {v}" for k, v in LEVEL_NOTE.items()))
+    say("Change one: governance set AGENT CONNECTOR level=read max_day=20 hours=08:00-20:00 checks=no_dm,hide_personal")
+
+
+def parse_policy(words: list) -> dict:
+    """key=value words → a policy dict. Raises ValueError in plain words."""
+    out: dict = {}
+    for w in words:
+        if "=" not in w:
+            raise ValueError(f"«{w}»: write key=value (level, max_day, hours, checks, allow_to)")
+        k, v = w.split("=", 1)
+        if k == "level":
+            if v not in LEVELS:
+                raise ValueError(f"level is one of {', '.join(LEVELS)}")
+            out[k] = v
+        elif k == "max_day":
+            if not v.isdigit():
+                raise ValueError("max_day is a whole number (0 = no cap)")
+            out[k] = int(v)
+        elif k == "hours":
+            v = "" if v in ("", "-", "any") else v
+            if v and not HOURS.match(v):
+                raise ValueError("hours look like 08:00-20:00 (or hours=- for any time)")
+            out[k] = v
+        elif k in ("checks", "allow_to"):
+            out[k] = [x.strip() for x in v.split(",") if x.strip() and x.strip() != "-"]
+        else:
+            raise ValueError(f"unknown setting «{k}» — level, max_day, hours, checks, allow_to")
+    if not out:
+        raise ValueError("nothing to change — e.g. level=read max_day=20")
+    return out
+
+
+def c_gov_set(ln: Link, a: list, say) -> None:
+    """POST /v1/governance/connections {agent, connector, policy} — needs a key with the «manage» scope."""
+    if len(a) < 3:
+        say("Usage: governance set AGENT CONNECTOR level=inherit|read|ask|auto|block [max_day=N] [hours=HH:MM-HH:MM] "
+            "[checks=a,b] [allow_to=x,y]")
+        return
+    try:
+        policy = parse_policy(a[2:])
+    except ValueError as e:
+        say(f"✗ {e}")
+        return
+    try:
+        row = ln.post("/v1/governance/connections", {"agent": a[0], "connector": a[1], "policy": policy}, timeout=30)
+    except cli.ApiError as e:
+        if e.status in (404, 405):
+            say(TOO_OLD.format(what="per-connection policies", panel=ln.panel("governance")))
+            return
+        if e.status == 403:
+            say(f"✗ this key may not change policies — it needs «{cli.ACCESS['manage']}» (manage): aurel login again and pick it")
+            return
+        raise
+    say(f"✓ «{a[0]}» · {a[1]}: {policy_line((row or {}).get('policy') or policy)}")
+    if isinstance(row, dict) and row.get("name"):
+        say(connection_row(row))
+
+
+def c_iam(ln: Link, a: list, say) -> None:
+    """GET /v1/iam — agent identities: whether IAM is on, its mode, the issuer, each agent's client, roles and drift."""
+    try:
+        d = ln.get("/v1/iam")
+    except cli.ApiError as e:
+        if e.status in (404, 405):
+            say(TOO_OLD.format(what="agent identities (IAM)", panel=ln.panel("governance")))
+            return
+        raise
+    mode = d.get("mode") or "off"
+    say(f"IAM {'on' if d.get('enabled') else 'off'} · mode {mode}" + (f" · issuer {d['issuer']}" if d.get("issuer") else ""))
+    say("  " + {"off": "agents act with the workspace's own rights only", "shadow": "identities are checked and logged, nothing is blocked",
+                "enforce": "an agent may only do what its roles allow"}.get(mode, ""))
+    agents = d.get("agents") or []
+    for x in agents:
+        sync = "✓ synced" if x.get("synced") else "✗ not synced"
+        roles = ", ".join(str(r) for r in x.get("roles") or []) or "no roles"
+        say(f"  {str(x.get('name')):<14} {sync:<13} {roles}" + (f"  client {x['client_id']}" if x.get("client_id") else ""))
+        for dr in x.get("drift") or []:
+            say(f"      ! drift: {_first(dr if isinstance(dr, str) else json.dumps(dr, ensure_ascii=False), 110)}")
+    if not agents:
+        say("  (no agents with an identity yet)")
+    drift = sum(1 for x in agents if x.get("drift"))
+    if drift:
+        say(f"{drift} agent(s) drifted from their identity — fix it in the panel: {ln.panel('governance')}")
 
 
 def _when(t: dict) -> str:
@@ -528,7 +682,8 @@ COMMANDS = {
     "ask": (c_ask, "one message to an agent (/ask NAME text)"),
     "workflows": (c_workflows, "list · show ID · run ID [name=value] [--test] · runs ID · watch RUN"),
     "approvals": (c_approvals, "drafts waiting for ✅ (approve them in Telegram or the panel)"),
-    "governance": (c_governance, "who decides what: controls + tool verdicts (--agent A · --all)"),
+    "governance": (c_governance, "who decides what: controls + tool verdicts (--agent A · --all · connections · set)"),
+    "iam": (c_iam, "agent identities: IAM mode, issuer, roles, drift"),
     "routines": (c_routines, "automations: when they run, on/off"),
     "connections": (c_connections, "what the workspace is connected to"),
     "db": (c_db, "the workspace database (/db · /db TABLE [words])"),

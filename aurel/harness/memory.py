@@ -40,3 +40,14 @@ def block(cwd: Path | None = None) -> str:
         except OSError:
             continue
     return "\n\n".join(parts)
+
+
+def append(p: Path, note: str) -> Path:
+    """Add one note as a `- …` line at the end of the file (created when missing; secrets never written)."""
+    from .secrets import mask
+    p.parent.mkdir(parents=True, exist_ok=True)
+    old = p.read_text(encoding="utf-8") if p.is_file() else ""
+    lead = "" if not old or old.endswith("\n") else "\n"
+    with open(p, "a", encoding="utf-8") as f:
+        f.write(lead + "- " + mask(" ".join(note.split())) + "\n")
+    return p

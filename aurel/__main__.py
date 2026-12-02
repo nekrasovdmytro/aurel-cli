@@ -26,6 +26,8 @@ aurel ws · aurel ask AGENT "…"       the workspace at a glance · one message
 aurel rag "QUERY" | status            search workspace RAG knowledge base & inspect indexed collections
 aurel workflows [show|run|runs|watch] list, run (name=value inputs, --test) and follow workflows
 aurel routines · connections · db [TABLE] · logs · credit       more of the workspace (aurel ws --help)
+aurel governance connections [--agent A] · governance set AGENT CONNECTOR level=… · aurel iam
+                                      per-connection policies of an agent · change one · agent identities (IAM)
 aurel link …                          connect THIS computer to the workspace (FarmLink) · aurel --version
 """
 
@@ -58,7 +60,8 @@ def c_do(a: list) -> None:
 
 cli.CMDS.update({"link": c_link, "harness": c_harness, "do": c_do, "models": modelcmds.c_models, "keys": modelcmds.c_keys,
                  "doctor": doctor.c_doctor, "update": update.c_update, "upgrade": update.c_upgrade})
-cli.CMDS.update({n: wscmds.cli_command(n) for n in ("ws", "ask", "rag", "workflows", "approvals", "governance", "routines", "connections", "db", "logs", "credit")})
+cli.CMDS.update({n: wscmds.cli_command(n) for n in ("ws", "ask", "rag", "workflows", "approvals", "governance", "iam", "routines", "connections", "db", "logs",
+                                                       "credit")})
 
 
 def main(argv=None) -> None:

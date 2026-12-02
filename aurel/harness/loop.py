@@ -9,12 +9,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import compact, prompt
+from . import compact, mentions, prompt
 from . import events as ev
 from .models import prices
 from .models.base import ModelError
 from .models.openai_compat import parse_args
-from .permissions import ALLOW, DENY
+from .permissions import ALLOW, DENY, PLAN
 from .secrets import mask
 from .shield import Shield, Stream
 from .tools.base import ToolContext, ToolResult, check_args
@@ -23,6 +23,10 @@ RESULT_CAP = 30_000
 STOPPED = "stopped by the person"
 ALWAYS = "always"
 NO_TTY = "needs permission and nobody can answer here — run aurel interactively, or add an allow rule (/permissions)"
+PLAN_NOTE = """# Plan mode is ON
+The person wants a plan first. Look around with the read-only tools (read_file, list_dir, glob, grep, todo), then answer with a short,
+concrete, numbered plan: which files change and how, which commands run, what could go wrong. Don't change files, don't run shell
+commands, don't send anything — those tools are denied until the person leaves plan mode. End by asking whether to go ahead."""
 
 
 class Agent:
@@ -51,14 +55,17 @@ class Agent:
 
     def system(self) -> dict:
         box = self.ctx.sandbox
-        return {"role": "system", "content": prompt.build(self.provider.info.id, self.root, getattr(self.registry, "extra", ""),
-                                                          box.describe() if box else "")}
+        text = prompt.build(self.provider.info.id, self.root, getattr(self.registry, "extra", ""), box.describe() if box else "")
+        if getattr(self.permissions, "mode", "") == PLAN:
+            text += "\n\n" + PLAN_NOTE
+        return {"role": "system", "content": text}
 
     # ── one turn ──
     def run(self, text: str):
         """Events for one message of the person, ending with one Done."""
         self._partial, self._open_calls = [], []
         try:
+            text = mentions.expand(text, self.root, self.permissions, self.ctx) if "@" in text else text
             self.session.add({"role": "user", "content": self.shield.mask(text)})
             yield from self._steps()
         except KeyboardInterrupt:

@@ -2,6 +2,35 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org); dates are UTC.
 
+## 0.4.0 — 2026-12-02
+
+The REPL feels like Claude Code: menus, completion, modes — and every harness feature is a slash command away.
+
+### Added
+- Its own line editor on a real terminal (standard library only, `harness/lineedit.py`): a `/` menu of every command with what it
+  does and its arguments, filtered as you type (prefix, then fuzzy), Tab completes, Enter runs; argument completion for `/model`
+  (models are loaded in the background, never blocking a key), `/resume`, `/sandbox`, `/mode`, `/config set`, `/permissions`,
+  `/keys`, `/workflows`, and the workspace's agents for `/ask` and `/governance`. History (↑↓, Ctrl+R search), multi-line input
+  (Alt+Enter, Ctrl+J, a trailing `\`), bracketed paste (a pasted block stays one message), word moves and cuts, Ctrl+L, Esc / Esc Esc,
+  wide characters and window resizes drawn correctly. The terminal is always restored (Ctrl+C, errors, signals). Pipes,
+  `TERM=dumb` and `AUREL_PLAIN=1` keep the plain prompt.
+- `@path` attaches a project file to the message (completion while typing; the read rules apply; also in `aurel -p`).
+- Modes: Shift+Tab or `/mode` (`/plan`) — ask before edits · accept edits (file edits inside the project run, shell still asks) ·
+  plan mode (read-only tools; the agent proposes a plan and asks before acting).
+- `!command` runs a shell command yourself (deny rules and the sandbox apply; the output goes along with the next message);
+  `# note` saves a note to the project's or your `AUREL.md`; `?` shows the keys.
+- A status line under the input: model · workspace · mode · context % · cost.
+- Arrow-key menus (one `menu.select` helper): the permission question (1-4 and y/a/n/e still work), `/model` (type to filter),
+  `/resume`.
+- New commands: `/export [FILE.md|.json]`, `/memory [add TEXT]`, `/keys [set|rm PROVIDER]`, `/update`, `/shortcuts`, `/mode`.
+- Workspace governance: `/governance connections [AGENT]` (an agent's policy per connection, grouped by category),
+  `/governance set AGENT CONNECTOR level=… max_day=… hours=… checks=… allow_to=…`, `/iam` (agent identities: mode, issuer, roles,
+  drift) — and `aurel governance connections --agent A`, `aurel governance set …`, `aurel iam`. Older workspaces say plainly
+  that they are too old for it.
+
+### Fixed
+- A slash command with a line break in it no longer folds the line break into the command name.
+
 ## 0.3.2 — 2026-12-02
 
 Personal-data shield and workspace governance inspection from the terminal.

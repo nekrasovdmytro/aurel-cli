@@ -7,6 +7,8 @@ One question per call: `Permissions.check(tool, args, ctx) → (decision, why)`.
   3. --yes: file writes inside the project are allowed; shell runs too when the sandbox is on and the network off (sandbox.py)
   4. defaults by kind: reads inside the project and workspace tools run, everything else asks.
 Shell and the sandbox (ctx.sandbox): strict without a sandbox → denied; auto without one → every command asks, allow rules don't count.
+The mode (Shift+Tab in the REPL, /mode): normal · accept-edits (file writes inside the project run without asking, like --yes for
+files; shell still asks) · plan (read-only: everything but reads is denied until the person leaves plan mode).
 
 A rule is `tool` or `tool(pattern)`: `shell(git status*)`, `edit_file(src/*)`, `read_file(/etc/*)`, `fetch_url(domain:*.python.org)`,
 `ws.gmail.*`. Patterns are shell-style (`*` also matches `/`). A file pattern without a leading / or ~ is relative to the project.
@@ -23,6 +25,11 @@ from pathlib import Path
 from . import paths
 
 ALLOW, ASK, DENY = "allow", "ask", "deny"
+NORMAL, ACCEPT_EDITS, PLAN = "normal", "accept-edits", "plan"
+MODES = (NORMAL, ACCEPT_EDITS, PLAN)
+MODE_NOTE = {NORMAL: "ask before file edits, shell and web pages", ACCEPT_EDITS: "file edits inside the project run without asking",
+             PLAN: "read-only: the AI looks around and proposes a plan"}
+PLAN_TOOLS = ("ws_tools", "approvals")          # workspace look-ups that change nothing, allowed in plan mode
 KINDS = (DENY, ASK, ALLOW)
 DEFAULTS = {"read": ALLOW, "workspace": ALLOW, "write": ASK, "exec": ASK, "net": ASK}
 FILE_TOOLS = ("read", "write")
@@ -158,8 +165,9 @@ def glob_escape(text: str) -> str:
 class Permissions:
     """Decides one tool call for the project at `root`. `yes` = started with --yes (file writes inside the project run)."""
 
-    def __init__(self, yes: bool = False, root: Path | None = None):
+    def __init__(self, yes: bool = False, root: Path | None = None, mode: str = NORMAL):
         self.yes = yes
+        self.mode = mode
         self.root = (root or paths.project_root()).resolve()
         self.load()
 
@@ -207,12 +215,16 @@ class Permissions:
         except Exception:                       # noqa: BLE001 — a broken target means «ask», never a crash
             return ""
 
-    def check(self, tool, args: dict, ctx=None) -> tuple:
-        """(decision, why) for a call: decision is allow | ask | deny."""
+    def check(self, tool, args: dict, ctx=None, person: bool = False) -> tuple:
+        """(decision, why) for a call: decision is allow | ask | deny. person=True: the person typed it (`!cmd`) — the mode
+        doesn't apply, the rules and the sandbox do."""
         target = self.target(tool, args, ctx)
         decision, why = fixed(tool, target, self.root)
         if decision == DENY:
             return decision, why
+        if self.mode == PLAN and not person and tool.kind != "read" and tool.name not in PLAN_TOOLS:
+            return DENY, ("plan mode is on: only reading is allowed. Finish the plan and present it; the person leaves plan "
+                          "mode (Shift+Tab or /mode) when it should be carried out")
         ruled = self.by_rules(tool, args, target, ctx)
         if ruled[0] in (DENY, ASK):
             return ruled
@@ -258,8 +270,8 @@ class Permissions:
     def default(self, tool, target: str) -> tuple:
         if tool.kind == "read" and target and not inside(target, self.root):
             return ASK, "reading outside the project"
-        if tool.kind == "write" and self.yes and target and inside(target, self.root):
-            return ALLOW, "--yes: writes inside the project"
+        if tool.kind == "write" and (self.yes or self.mode == ACCEPT_EDITS) and target and inside(target, self.root):
+            return ALLOW, "--yes: writes inside the project" if self.yes else "accept-edits mode: writes inside the project"
         return DEFAULTS.get(tool.kind, ASK), f"default for {tool.kind} tools"
 
     # ── «always» ──

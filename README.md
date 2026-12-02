@@ -112,16 +112,39 @@ More: [SECURITY.md](SECURITY.md) (also how to report a problem).
 | `/config` · `/config set KEY VALUE` | your settings (`max_steps`, `context`, `effort`, `sandbox`, `sandbox_net`) |
 | `/status` · `/context` · `/cost` | model, project, memory, sandbox, workspace · how full the context window is · tokens and cost |
 | `/tools` · `/permissions [trust\|untrust]` · `/sandbox …` | the tools · the allow / ask / deny rules · how shell commands run |
-| `/clear` · `/compact [focus]` · `/resume [N]` | new conversation · summarise to free space · continue a saved one |
-| `/init` · `/doctor` · `/exit` | write or improve `AUREL.md` (the agent reads the project, you approve the write) · checks · quit |
+| `/mode [normal\|accept-edits\|plan]` · `/plan` | ask before edits · file edits inside the project run without asking · read-only, the AI proposes a plan (Shift+Tab cycles) |
+| `/clear` · `/compact [focus]` · `/resume [N\|ID]` · `/export [FILE.md\|.json]` | new conversation · summarise to free space · continue a saved one (a picker on a terminal) · save the conversation, secrets masked |
+| `/memory [add TEXT]` · `/init` | the `AUREL.md` notes the agent reads · write or improve the project's `AUREL.md` (the agent reads the project, you approve the write) |
+| `/keys [set\|rm PROVIDER]` · `/doctor` · `/update` · `/shortcuts` · `/exit` | your own AI keys (never shown) · checks · is there a newer aurel · the keys · quit |
 | `/login URL` · `/logout [NAME]` · `/workspace [NAME]` | connect a workspace (code → approve in the panel) · forget one · list / switch |
 | `/ws` · `/agents` · `/ask AGENT text` | the workspace at a glance · the team · talk to one agent (the chat goes on) |
 | `/workflows` · `show ID` · `run ID [name=value …] [--test]` · `runs ID` · `watch RUN` | list, run with inputs, follow a run step by step |
 | `/governance` | who decides what: controls + tool verdicts (`--agent A` · `--all`) |
+| `/governance connections [AGENT]` · `/governance set AGENT CONNECTOR level=read max_day=20 hours=08:00-20:00 checks=no_dm` | an agent's policy per connection, grouped by category · change one (a key that may «Also change setup») |
+| `/iam` | agent identities: IAM mode (off · shadow · enforce), issuer, each agent's roles and drift |
 | `/approvals` · `/routines` · `/connections` · `/db [TABLE]` · `/logs` · `/credit` | drafts waiting for a person · automations · connections · the database · problems · today's AI budget |
 | `/setup export\|plan\|apply FILE` | change agents, models, access and routines from a JSON file (plan first, a backup is kept) |
 
 Ctrl+C stops an answer; twice at the prompt quits. Drafts are approved by a person in Telegram or the panel — never by aurel.
+
+**Keys and menus** (on a real terminal; pipes, `TERM=dumb` and `AUREL_PLAIN=1` keep the plain prompt)
+
+| key | what |
+|---|---|
+| `/` | a menu of the commands under the input, with what each does — type to filter (prefix first, then fuzzy), ↑↓ move, Tab completes, Enter runs. Arguments complete too: `/model ` → models, `/resume ` → conversations, `/sandbox ` `/mode ` `/config set ` `/permissions ` → their values, `/ask ` `/governance connections ` → the workspace's agents |
+| `@` | complete a path of the project (`.git`, `node_modules`, caches skipped); the file goes along with the message (cut at 40 KB, the read rules apply — a denied or `.env` file is not attached). Works with `aurel -p` too |
+| `!command` | run a shell command yourself — deny rules and the sandbox apply; the output is shown and goes along with your next message |
+| `# note` | save a note to `AUREL.md` — a small menu asks: the project's or yours (`~/.aurel/AUREL.md`) |
+| `?` | the shortcuts (on an empty line) |
+| Shift+Tab | the mode: ask before edits → accept edits (file edits inside the project run; shell still asks) → plan mode (read-only; the AI proposes a plan) |
+| ↑ ↓ · Ctrl+R | history · search it |
+| Alt+Enter · Ctrl+J · `\` at the end | a new line (pasted text stays one message) |
+| Ctrl+A/E · Alt+B/F · Ctrl+K/U/W/Y · Ctrl+L | start/end · word left/right · cut to end/start/word, paste it · clear the screen |
+| Esc · Esc Esc | close the menu · clear the input |
+
+Under the input a dim line shows the model · workspace · mode · how full the context is · the conversation's cost. Questions are
+arrow-key menus: a permission question (Yes · Yes, always for «rule» · No · No, and tell the AI why — or 1-4, y/a/n/e),
+`/model` (type to filter) and `/resume`.
 
 **Models and keys**
 
@@ -154,6 +177,7 @@ OpenAI) → Ollama / LM Studio on this computer.
 | `aurel task "…" [--agent A] [--wait 60]` · `aurel chat [AGENT]` | give an agent a job, talk to one |
 | `aurel approvals` | drafts waiting for a person (approve them in Telegram or the panel) |
 | `aurel governance [--agent A] [--all]` | the workspace's controls + what every tool does for an agent (runs · alone · ✅ · blocked) |
+| `aurel governance connections [--agent A]` · `aurel governance set AGENT CONNECTOR k=v …` · `aurel iam` | per-connection policies of an agent · change one · agent identities (IAM) |
 | `aurel workflows [--all]` · `show ID` · `run ID [name=value …\|JSON] [--test] [--mock]` · `runs ID` · `watch RUN` | list, run with inputs and follow workflows (`aurel run ID '{…}'` still works) |
 | `aurel routines` · `aurel connections` · `aurel db [TABLE [WORDS]]` · `aurel logs [--all]` · `aurel credit` | automations, connections, the workspace database, problems + recent tasks, today's AI budget |
 | `aurel setup export [FILE]` · `plan FILE` · `apply FILE [--yes]` · `backups` · `undo ID` | the workspace setup as one JSON file |
@@ -193,7 +217,7 @@ aurel setup undo <backup-id>            # put it back
 | folder | what |
 |---|---|
 | `aurel/cli.py` | the 0.1 commands in one file — runs on its own (`python3 aurel/cli.py …`) and ships in every workspace's setup kit |
-| `aurel/harness/` | the agent: loop, REPL, `-p`, sessions, compaction, models, tools, permissions, sandbox, doctor, update |
+| `aurel/harness/` | the agent: loop, REPL (its line editor, menus, completion), `-p`, sessions, compaction, models, tools, permissions, sandbox, doctor, update |
 | `aurel/farmlink.py` | connects a computer to a workspace (signed, local-only tools) |
 | `kit/` | the guide Claude reads to set up a workspace + an example setup |
 | `agent_harness/` | a deterministic, zero-cost test harness for the workspace's agents (developer tool, not installed) |
