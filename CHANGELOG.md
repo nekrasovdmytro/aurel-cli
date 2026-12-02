@@ -9,7 +9,8 @@ All notable changes. Versions follow [semantic versioning](https://semver.org); 
   your messages and in tool results (e.g. a workspace CRM look-up) reach the model as `{email1}`, `{phone1}`, … — tool calls and your
   screen get the real values back, saved sessions keep the placeholders. `AUREL_SHIELD=0` switches it off.
 - `aurel governance [--agent A] [--all]` and `/governance` (`/gov`): the workspace's controls (mapped to EU AI Act, NIST AI RMF,
-  ISO/IEC 42001, OWASP LLM Top 10) and what every tool does for an agent — runs · runs by itself · waits for ✅ · blocked, with the reason.
+  ISO/IEC 42001, OWASP LLM Top 10) and what every tool does for an agent — runs · runs by itself · waits for ✅ · blocked, with the reason;
+  tools whose verdict comes from that agent's own rule are marked ◆.
 
 ## 0.3.1 — 2026-12-01
 

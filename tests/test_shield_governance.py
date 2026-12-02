@@ -68,7 +68,8 @@ GOV = {"score": 85, "held": False, "rules": {"gmail_send": "ask"}, "agent": "bos
        "tools": [{"tool": "gmail_search", "connector": "gmail", "risk": "read", "verdict": "runs", "why": "only looks things up"},
                  {"tool": "gmail_send", "connector": "gmail", "risk": "send", "verdict": "approval", "why": "your rule: always ask"},
                  {"tool": "th_publish", "connector": "threads", "risk": "send", "verdict": "auto", "why": "autonomy «posts» — up to 10 a day"},
-                 {"tool": "payment_refund", "connector": "sales", "risk": "send", "verdict": "blocked", "why": "the owner blocked this tool"}]}
+                 {"tool": "payment_refund", "connector": "sales", "risk": "send", "verdict": "blocked", "why": "the owner blocked this tool for this agent",
+                  "agent_rule": "block"}]}
 
 
 def test_governance_command(api):
@@ -76,7 +77,8 @@ def test_governance_command(api):
     _, text = run_repl("/governance", "/gov --agent sales --all")
     for want in ("Governance — score 85/100", "✓ Human approval before actions", "⚠ Agent autonomy is limited — 1 agent acts alone: Sales",
                  "⛔ blocked by the owner's rules", "sales.payment_refund", "✅ waits for a person's ✅", "gmail.gmail_send",
-                 "🤖 runs by itself", "Agent «sales»", f"{api.url}/#/governance", "look-ups that just run are hidden"):
+                 "🤖 runs by itself", "Agent «sales»", f"{api.url}/#/governance", "look-ups that just run are hidden",
+                 "sales.payment_refund", "◆ own rule", "◆ 1 rule(s) set for this agent only"):
         assert want in text, want
     assert "gmail.gmail_search" in text.split("Agent «sales»", 1)[1]        # --all shows the look-ups too
     assert not [c for c in api.calls if c[0] == "POST"]                      # read only

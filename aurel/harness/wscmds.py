@@ -283,11 +283,15 @@ def c_governance(ln: Link, a: list, say) -> None:
             if rows:
                 say(f"  {VERDICT[v][0]} {VERDICT[v][1]}:")
                 for t in rows[:60]:
-                    say(f"     {t.get('connector')}.{t.get('tool'):<28} {t.get('risk', ''):<8} {_first(t.get('why'), 70)}")
+                    own = " ◆ own rule" if t.get("agent_rule") not in (None, "", "inherit") else ""
+                    say(f"     {t.get('connector')}.{t.get('tool'):<28} {t.get('risk', ''):<8} {_first(t.get('why'), 70)}{own}")
                 if len(rows) > 60:
                     say(f"     … +{len(rows) - 60} more")
         if "--all" not in a:
             say("  (look-ups that just run are hidden — --all shows them)")
+    mine = sum(1 for t in tools or [] if t.get("agent_rule") not in (None, "", "inherit"))
+    if mine:
+        say(f"◆ {mine} rule(s) set for this agent only — they win over the workspace's rules.")
     say(f"\nFrom this terminal: {d.get('key') or 'look-ups run, everything else becomes a ✅ draft.'}")
     say(f"Change the rules in the panel: {ln.panel('governance')}")
 
