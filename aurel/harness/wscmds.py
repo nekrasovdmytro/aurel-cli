@@ -260,16 +260,16 @@ def c_approvals(ln: Link, a: list, say) -> None:
         say(f"Approve or refuse them in Telegram or the panel: {ln.panel('approvals')}")
 
 
-MARK = {"ok": "✓", "warn": "⚠", "bad": "✗"}
-VERDICT = {"runs": ("📖", "runs now"), "auto": ("🤖", "runs by itself (agent autonomy, daily cap)"), "approval": ("✅", "waits for a person's ✅"),
-           "blocked": ("⛔", "blocked by the owner's rules")}
+MARK = {"ok": "✓", "warn": "!", "bad": "✗"}
+VERDICT = {"runs": ("·", "runs now"), "auto": ("*", "runs by itself (agent autonomy, daily cap)"), "approval": ("!", "waits for human approval"),
+           "blocked": ("✗", "blocked by the owner's rules")}
 
 
 def c_governance(ln: Link, a: list, say) -> None:
     """GET /v1/governance — the controls (mapped to EU AI Act, NIST AI RMF, ISO/IEC 42001, OWASP LLM Top 10) and the tool verdicts."""
     agent = a[a.index("--agent") + 1] if "--agent" in a and a.index("--agent") + 1 < len(a) else ""
     d = ln.get("/v1/governance" + (f"?agent={urllib.parse.quote(agent)}" if agent else ""))
-    say(f"🧑‍⚖️ Governance — score {d.get('score', '?')}/100" + ("   ⛔ ON SAFETY HOLD" if d.get("held") else ""))
+    say(f"Governance — score {d.get('score', '?')}/100" + ("   [ON SAFETY HOLD]" if d.get("held") else ""))
     for c in d.get("controls") or []:
         say(f"  {MARK.get(c.get('status'), '·')} {c.get('title')}" + (f" — {_first(c.get('detail'), 110)}" if c.get("status") != "ok" or "--all" in a else ""))
     tools = d.get("tools")
@@ -292,7 +292,7 @@ def c_governance(ln: Link, a: list, say) -> None:
     mine = sum(1 for t in tools or [] if t.get("agent_rule") not in (None, "", "inherit"))
     if mine:
         say(f"◆ {mine} rule(s) set for this agent only — they win over the workspace's rules.")
-    say(f"\nFrom this terminal: {d.get('key') or 'look-ups run, everything else becomes a ✅ draft.'}")
+    say(f"\nFrom this terminal: {d.get('key') or 'look-ups run, everything else becomes an approval draft.'}")
     say(f"Change the rules in the panel: {ln.panel('governance')}")
 
 

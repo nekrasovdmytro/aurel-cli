@@ -61,7 +61,7 @@ def test_loop_model_sees_placeholders_tool_and_person_see_values(model, monkeypa
 
 
 GOV = {"score": 85, "held": False, "rules": {"gmail_send": "ask"}, "agent": "boss",
-       "key": "Through this key: look-ups run now; everything else becomes a ✅ draft.",
+       "key": "Through this key: look-ups run now; everything else becomes an approval draft.",
        "controls": [{"key": "oversight", "status": "ok", "title": "Human approval before actions", "detail": "ok", "standards": ["EU AI Act Art. 14"]},
                     {"key": "agency", "status": "warn", "title": "Agent autonomy is limited", "detail": "1 agent acts alone: Sales", "standards": []}],
        "counts": {"runs": 3, "auto": 1, "approval": 2, "blocked": 1},
@@ -75,9 +75,9 @@ GOV = {"score": 85, "held": False, "rules": {"gmail_send": "ask"}, "agent": "bos
 def test_governance_command(api):
     api.routes[("GET", "/v1/governance")] = lambda b, q: {**GOV, "agent": (q.get("agent") or ["boss"])[0]}
     _, text = run_repl("/governance", "/gov --agent sales --all")
-    for want in ("Governance — score 85/100", "✓ Human approval before actions", "⚠ Agent autonomy is limited — 1 agent acts alone: Sales",
-                 "⛔ blocked by the owner's rules", "sales.payment_refund", "✅ waits for a person's ✅", "gmail.gmail_send",
-                 "🤖 runs by itself", "Agent «sales»", f"{api.url}/#/governance", "look-ups that just run are hidden",
+    for want in ("Governance — score 85/100", "✓ Human approval before actions", "! Agent autonomy is limited — 1 agent acts alone: Sales",
+                 "✗ blocked by the owner's rules", "sales.payment_refund", "! waits for human approval", "gmail.gmail_send",
+                 "* runs by itself", "Agent «sales»", f"{api.url}/#/governance", "look-ups that just run are hidden",
                  "sales.payment_refund", "◆ own rule", "◆ 1 rule(s) set for this agent only"):
         assert want in text, want
     assert "gmail.gmail_search" in text.split("Agent «sales»", 1)[1]        # --all shows the look-ups too

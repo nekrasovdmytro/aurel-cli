@@ -2,15 +2,18 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org); dates are UTC.
 
-## Unreleased
+## 0.3.2 — 2026-12-02
+
+Personal-data shield and workspace governance inspection from the terminal.
 
 ### Added
-- 🛡 Personal-data shield (`harness/shield.py`): emails, phone numbers, cards, IBANs, login codes and password-reset / token links in
+- Personal-data shield (`harness/shield.py`): emails, phone numbers, cards, IBANs, login codes and password-reset / token links in
   your messages and in tool results (e.g. a workspace CRM look-up) reach the model as `{email1}`, `{phone1}`, … — tool calls and your
   screen get the real values back, saved sessions keep the placeholders. `AUREL_SHIELD=0` switches it off.
 - `aurel governance [--agent A] [--all]` and `/governance` (`/gov`): the workspace's controls (mapped to EU AI Act, NIST AI RMF,
-  ISO/IEC 42001, OWASP LLM Top 10) and what every tool does for an agent — runs · runs by itself · waits for ✅ · blocked, with the reason;
+  ISO/IEC 42001, OWASP LLM Top 10) and what every tool does for an agent — runs · runs by itself · waits for approval · blocked, with the reason;
   tools whose verdict comes from that agent's own rule are marked ◆.
+- `aurel do` now asks confirmation before mutating workspace endpoints beyond tool calls and setup plans.
 
 ## 0.3.1 — 2026-12-01
 

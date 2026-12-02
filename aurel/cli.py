@@ -15,7 +15,8 @@ One file, Python 3.8+, no packages. Keys never go into shell history or the brow
   aurel agents · aurel models         lists
   aurel task "TEXT" [--agent A] [--wait 60]     give an agent a job
   aurel chat [AGENT]                  talk to an agent (empty line = quit)
-  aurel approvals                     drafts waiting for ✅ (approve them in the chat app or Telegram)
+  aurel approvals                     drafts waiting for approval (approve them in the chat app or Telegram)
+  aurel governance [--agent A] [--all]  who decides what: the workspace's controls + what every tool does (runs · approval · blocked)
   aurel workflows · aurel run ID ['{"input":…}'] [--test]
   aurel api GET|POST|PUT PATH ['JSON']  any Workspace API call (/v1/…)
   aurel mcp                           how to add this workspace as an MCP server to Claude Code / Claude Desktop
@@ -40,7 +41,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 HOME = Path(os.environ.get("AUREL_HOME") or Path.home() / ".aurel")
 CFG = HOME / "config.json"
 MAC = platform.system() == "Darwin"
@@ -416,6 +417,24 @@ def c_approvals(a: list) -> None:
     show(call("GET", "/v1/approvals"))
 
 
+def c_governance(a: list) -> None:
+    """GET /v1/governance — the controls (EU AI Act, NIST AI RMF, ISO/IEC 42001, OWASP LLM Top 10) and the tool verdicts."""
+    ag = opt(a, "--agent")
+    d = call("GET", "/v1/governance" + (f"?agent={ag}" if ag else ""))
+    print(f"Governance — score {d.get('score')}/100" + ("   [ON SAFETY HOLD]" if d.get("held") else ""))
+    for c in d.get("controls") or []:
+        print(f"  {dict(ok='✓', warn='!', bad='✗').get(c.get('status'), '·')} {c.get('title')}" + (f" — {c.get('detail')}" if c.get("status") != "ok" else ""))
+    mark = {"runs": "·", "auto": "*", "approval": "!", "blocked": "✗"}
+    for v in ("blocked", "approval", "auto") + (("runs",) if "--all" in a else ()):
+        rows = [t for t in d.get("tools") or [] if t.get("verdict") == v]
+        if rows:
+            print(f"\n{mark[v]} {v} ({len(rows)}):")
+            for t in rows:
+                own = " ◆ own rule" if t.get("agent_rule") not in (None, "", "inherit") else ""
+                print(f"   {t.get('connector')}.{t.get('tool'):<28} {t.get('why', '')}{own}")
+    print("\n" + str(d.get("key") or ""))
+
+
 # ───────────────────────────── aurel do: a small local agent ─────────────────────────────
 
 def _ai_endpoint() -> tuple:
@@ -462,8 +481,11 @@ def _inside_cwd(path: str) -> bool:
 def _tool(name: str, args: dict, yes: bool) -> str:
     try:
         if name == "workspace_api":
-            m = str(args.get("method", "GET")).upper()
-            if m != "GET" and str(args.get("path", "")).startswith("/v1/setup/apply") and not _ok(f"apply a setup to the workspace", yes):
+            m, path = str(args.get("method", "GET")).upper(), str(args.get("path", ""))
+            # Governance: reads run; tool calls run (the workspace itself turns anything risky into an approval draft for the owner) and so does a
+            # setup PLAN (nothing is written); every other change to the workspace asks the person first (--yes: setup apply only, as before)
+            if m != "GET" and not path.startswith(("/v1/tools/", "/v1/setup/plan", "/v1/workflows/check")) and \
+                    not _ok(f"{m} {path} — change the workspace", yes and path.startswith("/v1/setup/apply")):
                 return "the person said no"
             return json.dumps(call(m, str(args["path"]), args.get("body")), ensure_ascii=False)[:20000]
         if name == "read_file":
@@ -526,7 +548,7 @@ def opt(a: list, name: str) -> str:
 
 CMDS = {"login": c_login, "logout": c_logout, "status": c_status, "setup": c_setup, "agents": c_agents, "models": c_models, "task": c_task, "chat": c_chat,
         "mcp": c_mcp, "key": c_key, "workspaces": c_workspaces, "use": c_use, "api": c_api, "workflows": c_workflows, "run": c_run,
-        "approvals": c_approvals, "do": c_do}
+        "approvals": c_approvals, "governance": c_governance, "do": c_do}
 
 
 def main(argv=None) -> None:
