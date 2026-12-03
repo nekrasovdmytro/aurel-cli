@@ -43,7 +43,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 HOME = Path(os.environ.get("AUREL_HOME") or Path.home() / ".aurel")
 CFG = HOME / "config.json"
 MAC = platform.system() == "Darwin"
@@ -101,6 +101,15 @@ def current() -> tuple:
     if not k:
         die(f"No key for «{n}». Run: aurel login {w['url']} --name {n}")
     return w["url"], k, n
+
+
+def _pretty(text: str) -> str:
+    """An agent's Markdown answer formatted for a terminal (the installed package); the single-file copy prints it as it is."""
+    try:
+        from .harness import markdown
+    except ImportError:
+        return text
+    return markdown.for_terminal(text)
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -347,7 +356,7 @@ def c_models(a: list) -> None:
 def c_task(a: list) -> None:
     text = " ".join(x for x in a if not x.startswith("--") and x not in (opt(a, "--agent"), opt(a, "--wait")))
     r = call("POST", "/v1/tasks", {"text": text, "agent": opt(a, "--agent") or None, "wait": int(opt(a, "--wait") or 60)}, timeout=200)
-    print(r.get("result") or r.get("answer") or json.dumps(r, ensure_ascii=False, indent=1))
+    print(_pretty(str(r.get("result") or r.get("answer") or json.dumps(r, ensure_ascii=False, indent=1))))
 
 
 def c_chat(a: list) -> None:
@@ -363,7 +372,7 @@ def c_chat(a: list) -> None:
             break
         r = call("POST", "/v1/chat", {"text": t, "agent": agent, "session": session, "wait": 90}, timeout=200)
         session = r.get("session") or session
-        print(f"{r.get('agent') or agent or 'agent'} › {r.get('reply') or r.get('answer') or r.get('result') or json.dumps(r, ensure_ascii=False)}")
+        print(f"{r.get('agent') or agent or 'agent'} › " + _pretty(str(r.get('reply') or r.get('answer') or r.get('result') or json.dumps(r, ensure_ascii=False))))
 
 
 def c_mcp(a: list) -> None:

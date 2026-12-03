@@ -2,6 +2,23 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org); dates are UTC.
 
+## 0.5.0 — 2026-12-03
+
+Two modes, and answers that read like a page instead of raw Markdown.
+
+### Added
+- **Workspace mode** (`aurel --workspace`, `/focus workspace`, `/wsmode`): the agent sees and sets up your Aurel workspaces —
+  `workspace_overview` (key, agents, workflows, routines, drafts, last tasks), `workspace_get` (any `/v1/…` read: agents, tasks,
+  workflow runs, governance, setup …), `workspace_change` (POST/PUT/PATCH/DELETE `/v1/…`, asked every time; setup goes plan → apply),
+  `workspaces` and `workspace_use` (switch the current workspace; its tools reload at once). Look-ups also work in plan mode.
+- **General mode** (`aurel --general`, `/focus general`, the default): the coding / terminal harness as before. Files can be read
+  and written, and shell commands run, in both modes. `/config set focus workspace` makes workspace mode the default.
+- **Markdown in the terminal**: headings, **bold**, *italic*, `code`, links, bullet / numbered / task lists, quotes, rules, fenced
+  code blocks and tables (box lines, right-aligned number columns, cells wrapped to the window, wide characters measured right).
+  Streaming-safe (whole lines only; a table waits for its last row). Used for the agent's answers in the REPL and `aurel -p`, and
+  for `/ask`, `aurel task` and `aurel chat` replies. Piped output stays the raw Markdown; `AUREL_MARKDOWN=0` turns it off.
+- The status line says «workspace mode» when it is on.
+
 ## 0.4.0 — 2026-12-02
 
 The REPL feels like Claude Code: menus, completion, modes — and every harness feature is a slash command away.

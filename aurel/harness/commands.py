@@ -25,8 +25,9 @@ from .tools import workspace
 from .ui import money, short
 
 PICK_PER_PROVIDER = 6
-SETTABLE = {"max_steps": int, "context": int, "effort": str, "sandbox": str, "sandbox_net": str}
-CONFIG_VALUES = {"effort": ("low", "medium", "high", "xhigh", "max", "-"), "sandbox": sandbox.MODES, "sandbox_net": sandbox.NETS}
+SETTABLE = {"max_steps": int, "context": int, "effort": str, "sandbox": str, "sandbox_net": str, "focus": str}
+CONFIG_VALUES = {"effort": ("low", "medium", "high", "xhigh", "max", "-"), "sandbox": sandbox.MODES, "sandbox_net": sandbox.NETS,
+                 "focus": ("general", "workspace")}
 INIT_PROMPT = """Look at this project and write {name} in its root: the notes a new teammate (or agent) needs before changing anything.
 Read the README, the build/test files and the main folders first. Keep it short (≤ 80 lines), plain and exact:
 - what the project is, in two lines
@@ -272,7 +273,7 @@ def c_config(app, arg: str) -> None:
     app.say(f"Settings ({paths.home() / 'config.json'}):")
     app.say(f"  model        {cfg['model'] or '(none saved — chosen on start)'}" +
             (f" · this project: {config.project_model(app.root)}" if config.project_model(app.root) else ""))
-    for k in ("max_steps", "context", "effort", "sandbox", "sandbox_net"):
+    for k in ("focus", "max_steps", "context", "effort", "sandbox", "sandbox_net"):
         app.say(f"  {k:<12} {cfg[k] if cfg[k] not in ('', 0) else '(default)'}")
     app.say(f"  sandbox_write {', '.join(cfg['sandbox_write']) or '(none)'}")
     app.say("Change: /config set KEY VALUE · the model: /model NAME --save · rules: /permissions · keys: aurel keys")
@@ -327,6 +328,20 @@ def c_mode(app, arg: str) -> None:
     for m in permissions.MODES:
         app.say(("* " if m == perms.mode else "  ") + f"{m:<13} {permissions.MODE_NOTE[m]}")
     app.say("Shift+Tab cycles the mode · /mode NAME sets it (this session only)")
+
+
+def c_focus(app, arg: str) -> None:
+    from . import focus
+    if arg:
+        if arg not in focus.FOCI:
+            app.say(f"Usage: /focus [{'|'.join(focus.FOCI)}]")
+            return
+        app.set_focus(arg)
+        if arg == focus.WORKSPACE and not app.ws_name:
+            app.say("· no workspace connected yet — /login URL connects one; files and shell keep working")
+    for f in focus.FOCI:
+        app.say(("* " if f == app.focus else "  ") + f"{f:<10} {focus.NOTE[f]}")
+    app.say("/focus NAME switches (the conversation stays) · aurel --workspace / --general at start · /config set focus NAME for the default")
 
 
 def c_export(app, arg: str) -> None:
@@ -533,6 +548,7 @@ COMMANDS = {
     "permissions": (c_permissions, "the allow / ask / deny rules (/permissions trust|untrust for the project file)"),
     "sandbox": (c_sandbox, "how shell commands run (/sandbox auto|strict|off · /sandbox net off|local|on)"),
     "mode": (c_mode, "normal · accept-edits · plan (read-only, the AI proposes a plan) — Shift+Tab cycles"),
+    "focus": (c_focus, "general (code, files, shell) · workspace (see and set up your workspaces) — files work in both"),
     "clear": (c_clear, "start a new conversation (the old one stays saved)"),
     "compact": (c_compact, "summarise the conversation to free space (/compact [what to keep])"),
     "resume": (c_resume, "pick a saved conversation and continue it (/resume N|ID)"),
@@ -562,15 +578,16 @@ COMMANDS = {
     "logout": (c_logout, "forget a workspace on this computer (/logout [NAME])"),
     "workspace": (c_workspace, "list connected workspaces or switch (/workspace NAME)"),
 }
-HARNESS = ("help", "model", "config", "status", "context", "cost", "tools", "permissions", "sandbox", "mode", "clear", "compact",
+HARNESS = ("help", "model", "config", "status", "context", "cost", "tools", "permissions", "sandbox", "mode", "focus", "clear", "compact",
            "resume", "export", "memory", "init", "keys", "doctor", "update", "shortcuts", "exit")
 WORKSPACE = ("ws", "agents", "ask", "rag", "workflows", "approvals", "governance", "iam", "routines", "connections", "db", "logs",
              "credit", "setup")
 SIGNIN = ("login", "logout", "workspace")
 ALIASES = {"quit": "exit", "q": "exit", "h": "help", "?": "help", "new": "clear", "reset": "clear", "continue": "resume",
            "settings": "config", "usage": "cost", "wf": "workflows", "switch": "workspace", "kb": "rag", "gov": "governance",
-           "plan": "mode plan", "keys-help": "shortcuts", "save": "export", "upgrade": "update"}
-HINTS = {"model": "[NAME|N|list] [--save|--project]", "config": "[set KEY VALUE]", "tools": "[refresh]", "permissions": "[trust|untrust]",
+           "plan": "mode plan", "keys-help": "shortcuts", "save": "export", "upgrade": "update", "general": "focus general",
+           "wsmode": "focus workspace", "manage": "focus workspace"}
+HINTS = {"focus": "[general|workspace]", "model": "[NAME|N|list] [--save|--project]", "config": "[set KEY VALUE]", "tools": "[refresh]", "permissions": "[trust|untrust]",
          "sandbox": "[auto|strict|off|net off|local|on]", "mode": "[normal|accept-edits|plan]", "compact": "[what to keep]",
          "resume": "[N|ID]", "export": "[FILE.md|FILE.json]", "memory": "[add TEXT]", "keys": "[set|rm PROVIDER]",
          "doctor": "[--offline]", "ask": "AGENT TEXT", "rag": "QUERY | status", "workflows": "[list|show|run|runs|watch] [ID]",

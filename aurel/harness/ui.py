@@ -9,6 +9,7 @@ import os
 import sys
 
 from . import events as ev
+from . import markdown
 from .secrets import mask
 
 CODES = {"dim": "2", "bold": "1", "red": "31", "green": "32", "yellow": "33", "blue": "34", "cyan": "36"}
@@ -70,11 +71,15 @@ def args_line(args: dict, width: int = 100) -> str:
 class Renderer:
     """Draws loop events on the terminal. `session` (optional) feeds the meter's session total."""
 
-    def __init__(self, out=None, session=None, show_thinking: bool = True):
+    def __init__(self, out=None, session=None, show_thinking: bool = True, markdown: bool | None = None):
         self.out = out or sys.stdout
         self.color = use_color(self.out)
         self.session = session
         self.show_thinking = show_thinking
+        # Markdown answers drawn for people (headings, lists, tables); piped output stays the model's raw Markdown
+        self.markdown = (hasattr(self.out, "isatty") and self.out.isatty() and os.environ.get("AUREL_MARKDOWN", "1") != "0") \
+            if markdown is None else markdown
+        self.md = None
         self._reset()
 
     def _reset(self) -> None:
@@ -89,8 +94,17 @@ class Renderer:
         self.out.write(text)
         self.out.flush()
 
+    def end_text(self) -> None:
+        """The answer text stops here (a tool line, thinking or the end comes): print what the Markdown stream still holds."""
+        if self.md is not None:
+            self.md.flush()
+            self.md = None
+            if self.mode == "text":
+                self.mode = ""
+
     def line(self, text: str) -> None:
         """Start a fresh line (ending whatever was streaming) and print the text."""
+        self.end_text()
         if self.mode:
             self.write("\n")
             self.mode = ""
@@ -101,8 +115,14 @@ class Renderer:
             if self.mode == "think":
                 self.write("\n")
             self.mode = "text"
-            self.write(e.text)
+            if self.markdown:
+                if self.md is None:
+                    self.md = markdown.Stream(self.write, self.color, markdown.term_width())
+                self.md.feed(e.text)
+            else:
+                self.write(e.text)
         elif isinstance(e, ev.Thinking) and self.show_thinking:
+            self.end_text()
             if self.mode != "think":
                 if self.mode:
                     self.write("\n")
@@ -126,6 +146,7 @@ class Renderer:
             self._done(e)
 
     def _done(self, e: ev.Done) -> None:
+        self.end_text()
         if e.stopped:
             self.line(self.p("(stopped)", "yellow"))
         if e.error:

@@ -25,6 +25,7 @@ from .permissions import DENY, MODES, NORMAL, Permissions
 from .sandbox import Sandbox
 from .secrets import mask
 from .tools import workspace
+from . import focus
 from .ui import Renderer, ask_dialog, money, paint, use_color
 
 BANG_SHOW = 200            # lines of a !command's output shown
@@ -45,6 +46,7 @@ class App:
         self.pick = self._pick if self.tty else None
         self.session = session or sessions.new(self.cwd, provider.info.id)
         registry, self.ws_line = workspace.session_registry()
+        registry.rewire = self.rewire_workspace                 # workspace_use (workspace mode) switches and reloads the tools
         self.agent = Agent(provider, registry, Permissions(yes, self.root), self.session,
                            ask=ask_dialog(read, self.out, pick=self.pick), root=self.root, max_steps=cfg.get("max_steps") or 40,
                            sandbox=Sandbox.from_config(cfg, self.root))
@@ -54,6 +56,7 @@ class App:
         self.pending: list = []        # !command output that goes along with the next message
         self._used = (-1, 0)           # (history length, estimated tokens) for the status line
         self.ws_name = self._ws_name()
+        self.focus = focus.apply(registry, focus.pick(cfg, cfg.get("_focus_flag", "")))
         self.completer = Completer(self)
         self.editor = lineedit.Editor(load_history(), self.completer, self.status_line, use_color(self.out)) if self.tty else None
 
@@ -104,6 +107,22 @@ class App:
             return url.split("//", 1)[-1]
         return cli.cfg().get("current") or url
 
+    def set_focus(self, name: str) -> None:
+        """/focus general|workspace — the tools and the guide change for the next message; the conversation stays."""
+        self.focus = focus.apply(self.agent.registry, name)
+
+    def rewire_workspace(self) -> str:
+        """Another workspace became current: its connection tools replace the old ones. Returns a line for the person."""
+        reg = self.agent.registry
+        reg.drop(workspace.PREFIX)
+        for name in ("approvals", "ws_tools"):
+            reg.tools.pop(name, None)
+        reg.wire = {w: n for w, n in reg.wire.items() if n in reg.tools}
+        reg.workspace, reg.loader, reg.extra = None, None, ""
+        line = workspace.connect(reg)
+        self.refresh_workspace()
+        return line
+
     def refresh_workspace(self) -> None:
         """After /login, /logout, /workspace: the name in the status line, the agents the menu offers."""
         self.ws_name = self._ws_name()
@@ -123,7 +142,8 @@ class App:
         """model · workspace · mode · context % · cost — the dim line under the input."""
         info, s = self.agent.provider.info, self.session
         mode = getattr(self.agent.permissions, "mode", NORMAL)
-        parts = [info.id, self.ws_name or "no workspace", MODE_LABEL.get(mode, mode) + " (shift+tab)"]
+        parts = [info.id, self.ws_name or "no workspace"] + (["workspace mode"] if self.focus == focus.WORKSPACE else []) + \
+            [MODE_LABEL.get(mode, mode) + " (shift+tab)"]
         if info.context:
             parts.append(f"{min(100, self.context_used() * 100 // info.context)}% context")
         parts.append(money(s.cost) + ("+?" if s.cost_unknown else ""))

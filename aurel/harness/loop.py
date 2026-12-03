@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 from . import compact, mentions, prompt
+from . import focus
 from . import events as ev
 from .models import prices
 from .models.base import ModelError
@@ -56,6 +57,9 @@ class Agent:
     def system(self) -> dict:
         box = self.ctx.sandbox
         text = prompt.build(self.provider.info.id, self.root, getattr(self.registry, "extra", ""), box.describe() if box else "")
+        g = focus.guide(self.registry)
+        if g:
+            text += "\n\n" + g
         if getattr(self.permissions, "mode", "") == PLAN:
             text += "\n\n" + PLAN_NOTE
         return {"role": "system", "content": text}

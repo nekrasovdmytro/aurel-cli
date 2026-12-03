@@ -6,6 +6,7 @@ answer a permission question, so «ask» counts as «no». Exit codes: 0 done ·
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from .loop import Agent
 from .permissions import Permissions
 from .secrets import mask_obj
 from .tools import workspace
+from . import markdown
 from .ui import Renderer, ask_dialog
 
 
@@ -44,6 +46,8 @@ def run(provider, cfg: dict, text: str, as_json: bool = False, session=None, yes
         registry, line = workspace.session_registry()
         if line and not as_json:
             err.write(f"· {line}\n")
+    from . import focus
+    focus.apply(registry, focus.pick(cfg, cfg.get("_focus_flag", "")))
     root = paths.project_root()
     box = Sandbox.from_config(cfg, root)
     if not as_json and box.mode != "off" and not box.active:
@@ -59,16 +63,30 @@ def run(provider, cfg: dict, text: str, as_json: bool = False, session=None, yes
             out.flush()
     else:
         side = Renderer(err, session)
+        pretty = None                                      # a person's terminal: the Markdown answer formatted (piped: raw)
+        if hasattr(out, "isatty") and out.isatty() and os.environ.get("AUREL_MARKDOWN", "1") != "0":
+            def put(s):
+                out.write(s)
+                out.flush()
+            pretty = markdown.Stream(put, not os.environ.get("NO_COLOR"), markdown.term_width())
 
         def handle(e):
             if isinstance(e, events.TextDelta):
                 if side.mode == "think":                   # end the dim thinking line (stderr) before the answer (stdout)
                     side.write("\n")
                     side.mode = ""
+                if pretty is not None:
+                    pretty.feed(e.text)
+                    final["printed"] = "\n" if e.text.endswith("\n") else "x"
+                    return
                 out.write(e.text)
                 out.flush()
                 final["printed"] = e.text
                 return
+            if pretty is not None:
+                pretty.flush()
+                if final.get("printed") == "x":
+                    final["printed"] = "\n"
             if isinstance(e, events.Done):
                 final.update(stopped=e.stopped, error=e.error)
             if final.get("printed") and not final["printed"].endswith("\n"):

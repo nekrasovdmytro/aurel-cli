@@ -125,7 +125,15 @@ def c_ask(ln: Link, a: list, say, chats: dict | None = None) -> None:
     reply = r.get("reply") or r.get("answer") or r.get("result")
     if not reply and r.get("status") in ("running", "queued"):
         reply = "(still working — ask again in a moment, or see the panel)"
-    say(f"{r.get('agent') or agent} › {reply or json.dumps(r, ensure_ascii=False)}")
+    from . import markdown
+    text = reply or json.dumps(r, ensure_ascii=False)
+    pretty = markdown.for_terminal(str(text))
+    if pretty == text:
+        say(f"{r.get('agent') or agent} › {text}")
+    else:                                           # a terminal: the agent's Markdown drawn (lists, tables, bold)
+        say(f"{r.get('agent') or agent} ›")
+        for line in pretty.splitlines():
+            say("  " + line)
 
 
 def _inputs(words: list) -> dict:

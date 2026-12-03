@@ -29,7 +29,7 @@ NORMAL, ACCEPT_EDITS, PLAN = "normal", "accept-edits", "plan"
 MODES = (NORMAL, ACCEPT_EDITS, PLAN)
 MODE_NOTE = {NORMAL: "ask before file edits, shell and web pages", ACCEPT_EDITS: "file edits inside the project run without asking",
              PLAN: "read-only: the AI looks around and proposes a plan"}
-PLAN_TOOLS = ("ws_tools", "approvals")          # workspace look-ups that change nothing, allowed in plan mode
+PLAN_TOOLS = ("ws_tools", "approvals", "workspaces", "workspace_overview", "workspace_get")   # workspace look-ups that change nothing
 KINDS = (DENY, ASK, ALLOW)
 DEFAULTS = {"read": ALLOW, "workspace": ALLOW, "write": ASK, "exec": ASK, "net": ASK}
 FILE_TOOLS = ("read", "write")

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import paths
 
-DEFAULTS = {"model": "", "context": 0, "max_steps": 40, "effort": "", "sandbox": "auto", "sandbox_net": "off", "sandbox_write": []}
+DEFAULTS = {"model": "", "context": 0, "max_steps": 40, "effort": "", "sandbox": "auto", "sandbox_net": "off", "sandbox_write": [], "focus": "general"}
 
 
 def _file() -> Path:

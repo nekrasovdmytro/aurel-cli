@@ -7,6 +7,8 @@
                                  custom:…) — `aurel models` lists them, `aurel models default NAME` saves one
   --yes                          file writes inside the project run without asking; shell commands too, but only inside the
                                  sandbox with the network off (otherwise they still ask)
+  --workspace / --general        workspace mode (see and set up your Aurel workspaces) or general mode (code, files, shell — the
+                                 default; `aurel config set focus workspace` changes it). Files can be read and written in both.
   --sandbox auto|strict|off      shell sandbox (default auto: used when this computer has one — sandbox-exec on macOS,
                                  bubblewrap on Linux; strict = no shell without it; off = none). /sandbox in the REPL
 """
@@ -20,7 +22,7 @@ from . import session as sessions
 from .models import registry
 from .models.base import ModelError
 
-FLAGS = ("-p", "--print", "--json", "--model", "-c", "--continue", "--resume", "--yes", "--sandbox")
+FLAGS = ("-p", "--print", "--json", "--model", "-c", "--continue", "--resume", "--yes", "--sandbox", "--workspace", "--general")
 USAGE = __doc__.split("\n\n", 1)[1]
 
 
@@ -31,7 +33,7 @@ def wants_harness(argv: list) -> bool:
 
 def parse(argv: list) -> dict:
     """The flags as a dict: prompt, json, model, resume (None | '' = latest here | id), yes. Raises ValueError on bad input."""
-    o = {"prompt": None, "json": False, "model": "", "resume": None, "yes": False, "sandbox": ""}
+    o = {"prompt": None, "json": False, "model": "", "resume": None, "yes": False, "sandbox": "", "focus": ""}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -50,6 +52,8 @@ def parse(argv: list) -> dict:
             o["sandbox"], i = nxt, i + 1
         elif a == "--json":
             o["json"] = True
+        elif a in ("--workspace", "--general"):
+            o["focus"] = a[2:]
         elif a == "--yes":
             o["yes"] = True
         elif a in ("-c", "--continue"):
@@ -76,6 +80,8 @@ def main(argv: list) -> int:
     cfg = config.load()
     if o["sandbox"]:
         cfg["sandbox"] = o["sandbox"]
+    if o["focus"]:
+        cfg["_focus_flag"] = o["focus"]
     cwd = str(Path.cwd().resolve())
     session = None
     if o["resume"] is not None:

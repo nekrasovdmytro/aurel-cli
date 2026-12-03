@@ -41,6 +41,18 @@ and `/logs` next to "fix the failing test"), every command is scriptable (`aurel
 one JSON file you can diff and undo, and there is nothing to run besides one Python package. The panel stays for the one thing
 that needs a person: approving what agents want to send.
 
+## Two modes
+
+| | general (default) | workspace |
+|---|---|---|
+| start | `aurel` · `aurel --general` · `/focus general` | `aurel --workspace` · `/focus workspace` (`/wsmode`) |
+| for | code, files and shell in this folder — a harness like Claude Code | seeing and setting up your Aurel workspaces |
+| extra tools | the workspace's connection tools when one is connected | `workspace_overview`, `workspace_get`, `workspace_change` (asks every time), `workspaces`, `workspace_use` |
+| files | read, write, edit | read, write, edit (export a setup, read a plan, write a report) |
+
+`/config set focus workspace` makes workspace mode the default. Answers are drawn as formatted text — headings, lists and real
+tables — on a terminal; piped output stays Markdown (`AUREL_MARKDOWN=0` turns the drawing off).
+
 ## With a workspace or on its own
 
 | | on its own | with an Aurel workspace |
