@@ -14,6 +14,8 @@
   routines                              automations: when they start, on/off, last run
   connections                           what the workspace is connected to + saved credentials (names only)
   db [TABLE [WORDS]]                    the workspace database: tables, or rows of one table
+  rag [bases|search|ask|add|doc|use|guide|mcp|status]
+                                        search, answer, manage and bridge workspace RAG knowledge bases
   logs [--all]                          problems the workspace noticed (open ones; --all: solved too) + recent API tasks
   credit                                today's AI budget of this key (workspace AI credit)
   setup plan|apply FILE                 change agents, models, access, routines from a JSON file (see aurel setup export)
@@ -26,11 +28,15 @@ import contextlib
 import io
 import json
 import re
+import sys
 import time
 import urllib.parse
+from pathlib import Path
 
 from .. import cli
+from . import config
 from .models import registry
+from .tools import rag as rag_tools
 
 USAGE = __doc__.split("\n\n", 2)[1]
 NEED_WS = ("«{name}» works with an Aurel workspace, and none is connected.\n"
@@ -520,13 +526,185 @@ def c_db(ln: Link, a: list, say) -> None:
     say(f"{len(rows)} row(s)" + (f" of {total}" if total is not None else ""))
 
 
-def c_rag(ln: Link, a: list, say) -> None:
-    """rag status [--json] · rag "QUERY" [--source S] [--collection C] [-k N] [--json] — query workspace RAG knowledge."""
-    if not a:
-        say('Usage: rag status [--json] · rag "QUERY" [--source S] [--collection C] [-k N] [--json]')
+RAG_USAGE_HINT = (
+    'Usage: rag "QUERY" [-c COLL] [-k N] · rag ask "QUESTION" [-c COLL] · rag use COLL|all|off\n'
+    '       rag bases [--json] · rag add FILE|-|--text TEXT [-c COLL] · rag doc REF [-c COLL]\n'
+    '       rag guide [--out FILE] · rag mcp [-c COLL] · rag status [--json]'
+)
+
+
+def _rag_coll(explicit: str = "") -> str:
+    if explicit:
+        return explicit
+    return rag_tools.default_collection(config.load().get("rag_collection", ""))
+
+
+def run_rag_mcp(ln: Link, stdin=None, stdout=None, default_collection: str = "") -> int:
+    """Stdio JSON-RPC 2.0 MCP bridge forwarding requests to POST /v1/rag/mcp."""
+    stdin = stdin or sys.stdin
+    stdout = stdout or sys.stdout
+    for raw_line in stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except ValueError as e:
+            err = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {e}"}}
+            stdout.write(json.dumps(err, ensure_ascii=False, separators=(",", ":")) + "\n")
+            stdout.flush()
+            continue
+        if not isinstance(msg, dict):
+            err = {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
+            stdout.write(json.dumps(err, ensure_ascii=False, separators=(",", ":")) + "\n")
+            stdout.flush()
+            continue
+        if default_collection and msg.get("method") == "tools/call" and isinstance(msg.get("params"), dict):
+            params = dict(msg["params"])
+            args = dict(params.get("arguments") or {}) if isinstance(params.get("arguments"), dict) else {}
+            if not args.get("collection"):
+                args["collection"] = default_collection
+            params["arguments"] = args
+            msg = {**msg, "params": params}
+        is_notif = "id" not in msg or msg.get("id") is None
+        try:
+            resp = ln.post("/v1/rag/mcp", msg, timeout=60)
+        except (cli.ApiError, OSError) as e:
+            if not is_notif:
+                err = {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32000, "message": str(e)}}
+                stdout.write(json.dumps(err, ensure_ascii=False, separators=(",", ":")) + "\n")
+                stdout.flush()
+            continue
+        if is_notif or resp is None or resp == "" or resp == {}:
+            continue
+        if isinstance(resp, str):
+            try:
+                resp = json.loads(resp)
+            except ValueError:
+                continue
+        if isinstance(resp, dict):
+            stdout.write(json.dumps(resp, ensure_ascii=False, separators=(",", ":")) + "\n")
+            stdout.flush()
+    return 0
+
+
+def _rag_bases(ln: Link, as_json: bool, say, show_hint: bool = True) -> None:
+    pinned = str(config.load().get("rag_collection") or "").strip()
+    try:
+        data = ln.get("/v1/rag", timeout=30) or {}
+    except cli.ApiError as e:
+        if e.status not in (404, 405):
+            raise
+        r = ln.post("/v1/tools/knowledge_status", {"args": {}}, timeout=30) or {}
+        if r.get("status") != "done":
+            say(f"✗ {r.get('reason') or r.get('error') or 'knowledge_status unavailable'}")
+            if show_hint and not as_json:
+                for line in RAG_USAGE_HINT.splitlines():
+                    say(line)
+            return
+        data = r.get("result") or {}
+    if as_json:
+        say(json.dumps(data, ensure_ascii=False, indent=1))
         return
-    as_json = "--json" in a
-    if a[0] == "status":
+    for line in rag_tools.format_bases(data, pinned=pinned):
+        say(line)
+    if show_hint:
+        for line in RAG_USAGE_HINT.splitlines():
+            say(line)
+
+
+def _rag_search(ln: Link, a: list, say) -> None:
+    source = explicit_coll = ""
+    as_json = False
+    k = 8
+    words = []
+    i = 0
+    while i < len(a):
+        tok = a[i]
+        if tok == "--json":
+            as_json = True
+            i += 1
+        elif tok in ("--source", "-s") and i + 1 < len(a):
+            source = a[i + 1]
+            i += 2
+        elif tok in ("--collection", "-c") and i + 1 < len(a):
+            explicit_coll = a[i + 1]
+            i += 2
+        elif tok in ("-k", "--limit") and i + 1 < len(a):
+            try:
+                k = max(1, min(20, int(a[i + 1])))
+            except ValueError:
+                say(f"✗ invalid -k value: {a[i + 1]}")
+                return
+            i += 2
+        else:
+            words.append(tok)
+            i += 1
+    query = " ".join(words).strip()
+    if not query:
+        for line in RAG_USAGE_HINT.splitlines():
+            say(line)
+        return
+
+    def _legacy_search():
+        args: dict = {"query": query, "k": k}
+        if source:
+            args["source"] = source
+        if explicit_coll:
+            args["collection"] = explicit_coll
+        r = ln.post("/v1/tools/knowledge_search", {"args": args}, timeout=60) or {}
+        if r.get("status") != "done":
+            say(f"✗ {r.get('reason') or r.get('error') or 'knowledge_search failed'}")
+            return
+        hits = r.get("result") or []
+        if as_json:
+            say(json.dumps(hits, ensure_ascii=False, indent=1))
+            return
+        if not isinstance(hits, list) or not hits:
+            say(f"No RAG matches for «{query}».")
+            return
+        for idx, h in enumerate(hits, 1):
+            if not isinstance(h, dict):
+                say(f"  {idx}. {_first(h, 140)}")
+                continue
+            score = f"[{float(h['score']):.2f}] " if isinstance(h.get("score"), (int, float)) else ""
+            title = h.get("title") or h.get("path") or h.get("source") or "match"
+            src = f" · {h['source']}" if h.get("source") and h.get("source") != title else ""
+            say(f"  {idx}. {score}{title}{src}")
+            snippet = _first(h.get("text") or h.get("snippet") or h.get("content") or "", 160)
+            if snippet:
+                say(f"     {snippet}")
+
+    if source:
+        _legacy_search()
+        return
+
+    coll = _rag_coll(explicit_coll)
+    try:
+        res = ln.post("/v1/rag/search", {"query": query, "collection": coll, "k": k}, timeout=60) or {}
+    except cli.ApiError as e:
+        if e.status == 404:
+            _legacy_search()
+            return
+        raise
+    if as_json:
+        say(json.dumps(res, ensure_ascii=False, indent=1))
+        return
+    for line in rag_tools.format_search(res, query, coll):
+        say(line)
+
+
+def c_rag(ln: Link, a: list, say) -> None:
+    """rag [bases|status|search|ask|add|doc|use|off|guide|mcp] — direct workspace RAG DB CLI."""
+    if not a:
+        _rag_bases(ln, as_json=False, say=say, show_hint=True)
+        return
+    sub = a[0]
+    if sub == "bases":
+        _rag_bases(ln, as_json="--json" in a[1:], say=say, show_hint=True)
+        return
+    if sub == "status":
+        as_json = "--json" in a
         r = ln.post("/v1/tools/knowledge_status", {"args": {}}, timeout=30) or {}
         if r.get("status") != "done":
             say(f"✗ {r.get('reason') or r.get('error') or 'knowledge_status unavailable'}")
@@ -546,62 +724,179 @@ def c_rag(ln: Link, a: list, say) -> None:
         if isinstance(colls, list) and colls:
             say("  collections " + ", ".join(str(c.get("name") if isinstance(c, dict) else c) for c in colls))
         return
-    # parse query + optional flags (--source, --collection, -k, --json)
-    source = collection = ""
-    k = 8
-    words = []
-    i = 0
-    while i < len(a):
-        tok = a[i]
-        if tok == "--json":
-            i += 1
-        elif tok in ("--source", "-s") and i + 1 < len(a):
-            source = a[i + 1]
-            i += 2
-        elif tok in ("--collection", "-c") and i + 1 < len(a):
-            collection = a[i + 1]
-            i += 2
-        elif tok in ("-k", "--limit") and i + 1 < len(a):
-            try:
-                k = max(1, min(20, int(a[i + 1])))
-            except ValueError:
-                say(f"✗ invalid -k value: {a[i + 1]}")
-                return
-            i += 2
+    if sub == "off":
+        config.save_key("rag_collection", "")
+        say("Disconnected RAG collection (rag_collection cleared).")
+        return
+    if sub in ("use", "connect"):
+        if len(a) < 2:
+            pinned = str(config.load().get("rag_collection") or "").strip()
+            say(f"Current RAG collection: {pinned or '(none)'}")
+            say("Usage: rag use <collection|all|off>")
+            return
+        val = a[1].strip()
+        if val.lower() in ("off", "none", "-"):
+            config.save_key("rag_collection", "")
+            say("Disconnected RAG collection (rag_collection cleared).")
         else:
-            words.append(tok)
-            i += 1
-    query = " ".join(words).strip()
-    if not query:
-        say('Usage: rag status [--json] · rag "QUERY" [--source S] [--collection C] [-k N] [--json]')
+            config.save_key("rag_collection", val)
+            say(f"Connected RAG collection: {val}")
         return
-    args: dict = {"query": query, "k": k}
-    if source:
-        args["source"] = source
-    if collection:
-        args["collection"] = collection
-    r = ln.post("/v1/tools/knowledge_search", {"args": args}, timeout=60) or {}
-    if r.get("status") != "done":
-        say(f"✗ {r.get('reason') or r.get('error') or 'knowledge_search failed'}")
+    if sub == "ask":
+        explicit_coll = ""
+        as_json = False
+        words = []
+        i = 1
+        while i < len(a):
+            tok = a[i]
+            if tok == "--json":
+                as_json = True
+                i += 1
+            elif tok in ("--collection", "-c") and i + 1 < len(a):
+                explicit_coll = a[i + 1]
+                i += 2
+            else:
+                words.append(tok)
+                i += 1
+        query = " ".join(words).strip()
+        if not query:
+            say('Usage: rag ask "QUESTION" [-c COLL] [--json]')
+            return
+        coll = _rag_coll(explicit_coll)
+        res = ln.post("/v1/rag/answer", {"query": query, "collection": coll}, timeout=120) or {}
+        if as_json:
+            say(json.dumps(res, ensure_ascii=False, indent=1))
+            return
+        for line in rag_tools.format_answer(res):
+            say(line)
         return
-    hits = r.get("result") or []
-    if as_json:
-        say(json.dumps(hits, ensure_ascii=False, indent=1))
+    if sub == "add":
+        explicit_coll = title = ref = text_arg = ""
+        has_text = as_json = False
+        targets = []
+        i = 1
+        while i < len(a):
+            tok = a[i]
+            if tok == "--json":
+                as_json = True
+                i += 1
+            elif tok in ("--collection", "-c") and i + 1 < len(a):
+                explicit_coll = a[i + 1]
+                i += 2
+            elif tok == "--title" and i + 1 < len(a):
+                title = a[i + 1]
+                i += 2
+            elif tok == "--ref" and i + 1 < len(a):
+                ref = a[i + 1]
+                i += 2
+            elif tok == "--text" and i + 1 < len(a):
+                text_arg = a[i + 1]
+                has_text = True
+                i += 2
+            else:
+                targets.append(tok)
+                i += 1
+        if has_text:
+            text = text_arg
+            title = title or "note"
+            ref = ref or rag_tools.slugify(title)
+        elif targets[:1] == ["-"]:
+            text = sys.stdin.read()
+            title = title or "stdin"
+            ref = ref or rag_tools.slugify(title)
+        elif targets:
+            p = Path(targets[0])
+            try:
+                text = p.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as e:
+                say(f"✗ can't read {targets[0]}: {e}")
+                return
+            title = title or p.stem
+            ref = ref or rag_tools.slugify(p.stem)
+        else:
+            say("Usage: rag add <FILE|-|--text TEXT> [-c COLL] [--title TITLE] [--ref REF] [--json]")
+            return
+        if not text.strip():
+            say("✗ nothing to add (empty text)")
+            return
+        coll = _rag_coll(explicit_coll)
+        r = ln.post("/v1/rag/docs", {"collection": coll, "title": title, "text": text, "ref": ref}, timeout=120) or {}
+        if as_json:
+            say(json.dumps(r, ensure_ascii=False, indent=1))
+            return
+        say(f"✓ Added doc #{r.get('doc', '?')} «{title}» to {r.get('collection') or coll} ({r.get('chunks', '?')} chunk(s), ref: {ref})")
         return
-    if not isinstance(hits, list) or not hits:
-        say(f"No RAG matches for «{query}».")
+    if sub == "doc":
+        explicit_coll = ""
+        as_json = False
+        refs = []
+        i = 1
+        while i < len(a):
+            tok = a[i]
+            if tok == "--json":
+                as_json = True
+                i += 1
+            elif tok in ("--collection", "-c") and i + 1 < len(a):
+                explicit_coll = a[i + 1]
+                i += 2
+            else:
+                refs.append(tok)
+                i += 1
+        doc_ref = " ".join(refs).strip()
+        if not doc_ref:
+            say("Usage: rag doc REF [-c COLL] [--json]")
+            return
+        coll = _rag_coll(explicit_coll)
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": "rag_document", "arguments": {"collection": coll, "ref": doc_ref}}}
+        resp = ln.post("/v1/rag/mcp", body, timeout=60) or {}
+        ok, payload = rag_tools.unwrap_mcp_result(resp)
+        if not ok:
+            say(f"✗ {payload}")
+            return
+        if as_json:
+            say(json.dumps(payload, ensure_ascii=False, indent=1))
+            return
+        for line in rag_tools.format_document(payload, ref=doc_ref):
+            say(line)
         return
-    for idx, h in enumerate(hits, 1):
-        if not isinstance(h, dict):
-            say(f"  {idx}. {_first(h, 140)}")
-            continue
-        score = f"[{float(h['score']):.2f}] " if isinstance(h.get("score"), (int, float)) else ""
-        title = h.get("title") or h.get("path") or h.get("source") or "match"
-        src = f" · {h['source']}" if h.get("source") and h.get("source") != title else ""
-        say(f"  {idx}. {score}{title}{src}")
-        snippet = _first(h.get("text") or h.get("snippet") or h.get("content") or "", 160)
-        if snippet:
-            say(f"     {snippet}")
+    if sub == "guide":
+        out_path = ""
+        i = 1
+        while i < len(a):
+            if a[i] == "--out" and i + 1 < len(a):
+                out_path = a[i + 1]
+                i += 2
+            else:
+                i += 1
+        raw = ln.get("/v1/rag.md", timeout=30)
+        text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False, indent=1)
+        if out_path:
+            try:
+                Path(out_path).write_text(text, encoding="utf-8")
+            except OSError as e:
+                say(f"✗ can't write {out_path}: {e}")
+                return
+            say(f"✓ Saved RAG guide to {out_path}")
+            return
+        for line in text.splitlines():
+            say(line)
+        return
+    if sub == "mcp":
+        explicit_coll = ""
+        i = 1
+        while i < len(a):
+            if a[i] in ("--collection", "-c") and i + 1 < len(a):
+                explicit_coll = a[i + 1]
+                i += 2
+            else:
+                i += 1
+        if not explicit_coll:
+            pinned = str(config.load().get("rag_collection") or "").strip()
+            explicit_coll = pinned if pinned and pinned != "all" else ""
+        run_rag_mcp(ln, sys.stdin, sys.stdout, default_collection=explicit_coll)
+        return
+    _rag_search(ln, a[1:] if sub == "search" else a, say)
 
 
 def c_logs(ln: Link, a: list, say) -> None:
@@ -695,7 +990,7 @@ COMMANDS = {
     "routines": (c_routines, "automations: when they run, on/off"),
     "connections": (c_connections, "what the workspace is connected to"),
     "db": (c_db, "the workspace database (/db · /db TABLE [words])"),
-    "rag": (c_rag, 'search workspace RAG knowledge (/rag "QUERY" · /rag status)'),
+    "rag": (c_rag, "RAG knowledge bases (/rag · /rag search · /rag ask · /rag use COLL · /rag add · /rag doc)"),
     "logs": (c_logs, "problems + recent tasks (/logs --all)"),
     "credit": (c_credit, "today's AI budget of this key"),
     "setup": (c_setup, "setup export|plan|apply FILE — change the workspace from a JSON file"),
@@ -728,6 +1023,7 @@ def cli_command(name: str):
         if a[:1] in (["-h"], ["--help"]):
             print(USAGE)
             return
-        if not run(name, a, print):
+        out_say = (lambda s: print(s, file=sys.stderr)) if name == "rag" and a[:1] == ["mcp"] else print
+        if not run(name, a, out_say):
             raise SystemExit(1)
     return fn

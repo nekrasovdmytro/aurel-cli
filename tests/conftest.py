@@ -4,12 +4,14 @@ from __future__ import annotations
 import pytest
 
 from aurel import cli
+from aurel.harness import theme
 from aurel.harness.models import http
 from aurel.harness.tools.base import Tool, ToolResult
 from fakes.model_server import FakeModel
 
 ENV = ("AUREL_URL", "AUREL_KEY", "AUREL_AI_URL", "AUREL_AI_KEY", "AUREL_MODEL", "OPENROUTER_API_KEY", "OPENAI_API_KEY",
-       "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "OPENROUTER_BASE_URL", "OLLAMA_HOST", "LMSTUDIO_BASE_URL")
+       "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "OPENROUTER_BASE_URL", "OLLAMA_HOST", "LMSTUDIO_BASE_URL",
+       "FORCE_COLOR", "COLORTERM", "AUREL_HYPERLINKS")
 
 
 @pytest.fixture()
@@ -26,7 +28,9 @@ def home(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "HOME", tmp_path / "home")                      # never the real config …
     monkeypatch.setattr(cli, "CFG", tmp_path / "home" / "config.json")
     monkeypatch.setattr(cli, "MAC", False)                                   # … or the real Keychain
-    return tmp_path
+    theme.set_override(None)
+    yield tmp_path
+    theme.set_override(None)
 
 
 @pytest.fixture()

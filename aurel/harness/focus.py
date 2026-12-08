@@ -6,7 +6,7 @@ Both read and write files and run shell commands with the same permissions; work
 """
 from __future__ import annotations
 
-from .tools import wsadmin
+from .tools import rag as rag_tools, wsadmin
 
 GENERAL, WORKSPACE = "general", "workspace"
 FOCI = (GENERAL, WORKSPACE)
@@ -20,13 +20,20 @@ def pick(cfg: dict, flag: str = "") -> str:
     return v if v in FOCI else GENERAL
 
 
-def apply(reg, focus: str) -> str:
-    """Put the registry into this focus: workspace tools on or off, the guide for the system prompt. Returns the focus."""
+def apply(reg, focus: str, rag_collection: str | None = None) -> str:
+    """Put the registry into this focus: workspace tools on or off, RAG tools on/off, the guide for the system prompt. Returns the focus."""
     focus = focus if focus in FOCI else GENERAL
+    if rag_collection is not None:
+        reg.rag_collection = str(rag_collection or "").strip()
+    active_rag = str(getattr(reg, "rag_collection", "") or "").strip()
     if focus == WORKSPACE:
         wsadmin.attach(reg)
     else:
         wsadmin.detach(reg)
+    if rag_tools.available(reg) and (focus == WORKSPACE or bool(active_rag)):
+        rag_tools.attach(reg)
+    else:
+        rag_tools.detach(reg)
     reg.focus = focus
     return focus
 

@@ -76,8 +76,10 @@ def clip(s: str, width: int) -> str:
 
 
 def paint(text: str, style: str, on: bool) -> str:
-    codes = {"dim": "2", "bold": "1", "reverse": "7", "cyan": "36", "yellow": "33"}
-    return f"\033[{codes[style]}m{text}\033[0m" if on and style in codes else text
+    if not on or not text:
+        return text
+    from . import theme
+    return theme.resolve(on).style(text, style)
 
 
 # ───────────────────────────── the pure editor ─────────────────────────────

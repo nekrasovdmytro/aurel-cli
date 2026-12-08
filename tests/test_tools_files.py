@@ -69,8 +69,11 @@ def test_edit_keeps_windows_line_endings(ctx):
 def test_previews_are_diffs_and_colour(ctx):
     d = files.edit_preview({"path": "src/app.py", "old_string": "'hi'", "new_string": "'yo'"}, ctx)
     assert d.startswith("--- a/src/app.py") and "-    return 'hi'" in d and "+    return 'yo'" in d
+    from aurel.harness import theme
     coloured = colour_diff(d, True)
-    assert "\033[31m-    return 'hi'" in coloured and "\033[32m+    return 'yo'" in coloured
+    assert "\033[" in coloured and "-    return 'hi'" in theme.strip_ansi(coloured) and "+    return 'yo'" in theme.strip_ansi(coloured)
+    coloured_16 = colour_diff(d, theme.Theme("16"))
+    assert "\033[31m-    return 'hi'" in coloured_16 and "\033[32m+    return 'yo'" in coloured_16
     assert colour_diff(d, False) == d
     assert "old_string is not in" in files.edit_preview({"path": "src/app.py", "old_string": "zzz", "new_string": "y"}, ctx)
     w = files.write_preview({"path": "new/file.txt", "content": "a\nb\n"}, ctx)

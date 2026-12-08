@@ -56,7 +56,9 @@ class Agent:
 
     def system(self) -> dict:
         box = self.ctx.sandbox
-        text = prompt.build(self.provider.info.id, self.root, getattr(self.registry, "extra", ""), box.describe() if box else "")
+        rag_coll = getattr(self.registry, "rag_collection", "") if "rag_search" in getattr(self.registry, "tools", {}) else ""
+        text = prompt.build(self.provider.info.id, self.root, getattr(self.registry, "extra", ""),
+                            box.describe() if box else "", rag_collection=rag_coll)
         g = focus.guide(self.registry)
         if g:
             text += "\n\n" + g

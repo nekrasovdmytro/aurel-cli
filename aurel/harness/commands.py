@@ -25,7 +25,7 @@ from .tools import workspace
 from .ui import money, short
 
 PICK_PER_PROVIDER = 6
-SETTABLE = {"max_steps": int, "context": int, "effort": str, "sandbox": str, "sandbox_net": str, "focus": str}
+SETTABLE = {"max_steps": int, "context": int, "effort": str, "sandbox": str, "sandbox_net": str, "focus": str, "rag_collection": str}
 CONFIG_VALUES = {"effort": ("low", "medium", "high", "xhigh", "max", "-"), "sandbox": sandbox.MODES, "sandbox_net": sandbox.NETS,
                  "focus": ("general", "workspace")}
 INIT_PROMPT = """Look at this project and write {name} in its root: the notes a new teammate (or agent) needs before changing anything.
@@ -252,6 +252,12 @@ def c_config(app, arg: str) -> None:
         except ValueError:
             app.say(f"✗ {key} is a number")
             return
+        if key == "max_steps" and v < 1:
+            app.say("✗ max_steps must be at least 1")
+            return
+        if key == "context" and v < 0:
+            app.say("✗ context must be 0 (default) or a positive number")
+            return
         ok = CONFIG_VALUES.get(key)
         if ok and v not in ok:
             app.say(f"✗ {key}: one of {', '.join(ok)}")
@@ -264,6 +270,10 @@ def c_config(app, arg: str) -> None:
             app.agent.ctx.sandbox.mode = v
         if key == "sandbox_net":
             app.agent.ctx.sandbox.net = v
+        if key == "rag_collection":
+            from . import focus
+            app.agent.registry.rag_collection = app.cfg["rag_collection"]
+            focus.apply(app.agent.registry, getattr(app, "focus", focus.GENERAL))
         app.say(f"Saved {key} = {v} in {paths.home() / 'config.json'}")
         return
     if words:
@@ -273,7 +283,7 @@ def c_config(app, arg: str) -> None:
     app.say(f"Settings ({paths.home() / 'config.json'}):")
     app.say(f"  model        {cfg['model'] or '(none saved — chosen on start)'}" +
             (f" · this project: {config.project_model(app.root)}" if config.project_model(app.root) else ""))
-    for k in ("focus", "max_steps", "context", "effort", "sandbox", "sandbox_net"):
+    for k in ("focus", "rag_collection", "max_steps", "context", "effort", "sandbox", "sandbox_net"):
         app.say(f"  {k:<12} {cfg[k] if cfg[k] not in ('', 0) else '(default)'}")
     app.say(f"  sandbox_write {', '.join(cfg['sandbox_write']) or '(none)'}")
     app.say("Change: /config set KEY VALUE · the model: /model NAME --save · rules: /permissions · keys: aurel keys")
@@ -342,6 +352,29 @@ def c_focus(app, arg: str) -> None:
     for f in focus.FOCI:
         app.say(("* " if f == app.focus else "  ") + f"{f:<10} {focus.NOTE[f]}")
     app.say("/focus NAME switches (the conversation stays) · aurel --workspace / --general at start · /config set focus NAME for the default")
+
+
+def c_color(app, arg: str) -> None:
+    """Turn ANSI colors on or off for this session (/color [on|off])."""
+    a = arg.strip().lower()
+    if a in ("on", "off"):
+        on = a == "on"
+        if hasattr(app, "set_color"):
+            app.set_color(on)
+        else:
+            from . import theme
+            theme.set_override(on)
+            if hasattr(app, "renderer"):
+                app.renderer.set_color(on)
+    elif a:
+        app.say("Usage: /color [on|off]")
+        return
+    t = getattr(getattr(app, "renderer", None), "theme", None)
+    if t is not None and t.on:
+        hl = "on" if t.hyperlinks else "off"
+        app.say(f"Color: on (tier: {t.tier}, hyperlinks: {hl}) · /color off disables")
+    else:
+        app.say("Color: off · /color on enables")
 
 
 def c_export(app, arg: str) -> None:
@@ -480,6 +513,8 @@ def _rewire(app) -> None:
     reg.wire = {w: n for w, n in reg.wire.items() if n in reg.tools}
     reg.workspace, reg.loader, reg.extra = None, None, ""
     line = workspace.connect(reg)
+    from . import focus
+    focus.apply(reg, getattr(app, "focus", focus.GENERAL))
     app.say("· " + (line or "no workspace connected — aurel works with your own model keys"))
 
 
@@ -533,6 +568,18 @@ def ws_command(name: str):
     return fn
 
 
+def c_rag_repl(app, arg: str) -> None:
+    """Run /rag and refresh attached RAG tools in the active session if rag_collection changed."""
+    ws_command("rag")(app, arg)
+    if hasattr(app, "agent") and hasattr(app.agent, "registry"):
+        from . import focus
+        rag_coll = config.load().get("rag_collection", "")
+        if hasattr(app, "cfg") and isinstance(app.cfg, dict):
+            app.cfg["rag_collection"] = rag_coll
+        app.agent.registry.rag_collection = rag_coll
+        focus.apply(app.agent.registry, getattr(app, "focus", focus.GENERAL))
+
+
 def c_exit(app, arg: str) -> None:
     raise SystemExit(0)
 
@@ -549,6 +596,7 @@ COMMANDS = {
     "sandbox": (c_sandbox, "how shell commands run (/sandbox auto|strict|off · /sandbox net off|local|on)"),
     "mode": (c_mode, "normal · accept-edits · plan (read-only, the AI proposes a plan) — Shift+Tab cycles"),
     "focus": (c_focus, "general (code, files, shell) · workspace (see and set up your workspaces) — files work in both"),
+    "color": (c_color, "turn terminal colors on or off (/color on|off)"),
     "clear": (c_clear, "start a new conversation (the old one stays saved)"),
     "compact": (c_compact, "summarise the conversation to free space (/compact [what to keep])"),
     "resume": (c_resume, "pick a saved conversation and continue it (/resume N|ID)"),
@@ -570,7 +618,7 @@ COMMANDS = {
     "routines": (ws_command("routines"), "automations: when they run, on/off, last run"),
     "connections": (ws_command("connections"), "what the workspace is connected to"),
     "db": (ws_command("db"), "the workspace database (/db · /db TABLE [words])"),
-    "rag": (ws_command("rag"), "search workspace RAG knowledge (/rag QUERY · /rag status)"),
+    "rag": (c_rag_repl, "RAG knowledge bases (/rag · /rag search · /rag ask · /rag use COLL · /rag add · /rag doc)"),
     "logs": (ws_command("logs"), "problems the workspace noticed + recent tasks (/logs --all)"),
     "credit": (ws_command("credit"), "today's AI budget of this key"),
     "setup": (ws_command("setup"), "change agents, models, routines from a JSON file (/setup export|plan|apply FILE)"),
@@ -578,7 +626,7 @@ COMMANDS = {
     "logout": (c_logout, "forget a workspace on this computer (/logout [NAME])"),
     "workspace": (c_workspace, "list connected workspaces or switch (/workspace NAME)"),
 }
-HARNESS = ("help", "model", "config", "status", "context", "cost", "tools", "permissions", "sandbox", "mode", "focus", "clear", "compact",
+HARNESS = ("help", "model", "config", "status", "context", "cost", "tools", "permissions", "sandbox", "mode", "focus", "color", "clear", "compact",
            "resume", "export", "memory", "init", "keys", "doctor", "update", "shortcuts", "exit")
 WORKSPACE = ("ws", "agents", "ask", "rag", "workflows", "approvals", "governance", "iam", "routines", "connections", "db", "logs",
              "credit", "setup")
@@ -587,10 +635,10 @@ ALIASES = {"quit": "exit", "q": "exit", "h": "help", "?": "help", "new": "clear"
            "settings": "config", "usage": "cost", "wf": "workflows", "switch": "workspace", "kb": "rag", "gov": "governance",
            "plan": "mode plan", "keys-help": "shortcuts", "save": "export", "upgrade": "update", "general": "focus general",
            "wsmode": "focus workspace", "manage": "focus workspace"}
-HINTS = {"focus": "[general|workspace]", "model": "[NAME|N|list] [--save|--project]", "config": "[set KEY VALUE]", "tools": "[refresh]", "permissions": "[trust|untrust]",
+HINTS = {"focus": "[general|workspace]", "color": "[on|off]", "model": "[NAME|N|list] [--save|--project]", "config": "[set KEY VALUE]", "tools": "[refresh]", "permissions": "[trust|untrust]",
          "sandbox": "[auto|strict|off|net off|local|on]", "mode": "[normal|accept-edits|plan]", "compact": "[what to keep]",
          "resume": "[N|ID]", "export": "[FILE.md|FILE.json]", "memory": "[add TEXT]", "keys": "[set|rm PROVIDER]",
-         "doctor": "[--offline]", "ask": "AGENT TEXT", "rag": "QUERY | status", "workflows": "[list|show|run|runs|watch] [ID]",
+         "doctor": "[--offline]", "ask": "AGENT TEXT", "rag": "[bases|search|ask|add|doc|use|off|guide|mcp|status]", "workflows": "[list|show|run|runs|watch] [ID]",
          "governance": "[connections [AGENT] | set AGENT CONNECTOR k=v … | --agent A | --all]", "db": "[TABLE [WORDS]]",
          "logs": "[--all]", "setup": "[export|plan FILE|apply FILE]", "login": "URL [--key] [--name NAME]", "logout": "[NAME]",
          "workspace": "[NAME]"}

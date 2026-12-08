@@ -25,7 +25,7 @@ from .permissions import DENY, MODES, NORMAL, Permissions
 from .sandbox import Sandbox
 from .secrets import mask
 from .tools import workspace
-from . import focus
+from . import focus, theme
 from .ui import Renderer, ask_dialog, money, paint, use_color
 
 BANG_SHOW = 200            # lines of a !command's output shown
@@ -56,9 +56,17 @@ class App:
         self.pending: list = []        # !command output that goes along with the next message
         self._used = (-1, 0)           # (history length, estimated tokens) for the status line
         self.ws_name = self._ws_name()
-        self.focus = focus.apply(registry, focus.pick(cfg, cfg.get("_focus_flag", "")))
+        self.focus = focus.apply(registry, focus.pick(cfg, cfg.get("_focus_flag", "")),
+                                 rag_collection=cfg.get("rag_collection", ""))
         self.completer = Completer(self)
-        self.editor = lineedit.Editor(load_history(), self.completer, self.status_line, use_color(self.out)) if self.tty else None
+        self.editor = lineedit.Editor(load_history(), self.completer, self.status_line, self.renderer.color) if self.tty else None
+
+    def set_color(self, on: bool | None) -> None:
+        """/color on|off: switch ANSI colors for this session across renderer, prompt and menus."""
+        theme.set_override(on)
+        self.renderer.set_color(on)
+        if self.editor is not None:
+            self.editor.color = self.renderer.color
 
     def say(self, text: str) -> None:
         self.renderer.line(text)
@@ -120,6 +128,7 @@ class App:
         reg.wire = {w: n for w, n in reg.wire.items() if n in reg.tools}
         reg.workspace, reg.loader, reg.extra = None, None, ""
         line = workspace.connect(reg)
+        focus.apply(reg, getattr(self, "focus", focus.GENERAL))
         self.refresh_workspace()
         return line
 
@@ -153,20 +162,20 @@ class App:
 
     # ── the screen ──
     def banner(self) -> None:
-        on = use_color(self.out)
+        t = self.renderer.theme
         mem = memory.files()
-        self.say(paint(f"aurel {cli.VERSION}", "bold", on) + paint(f" · {self.agent.provider.info.id} · {self.root}", "dim", on))
+        self.say(t(f"aurel {cli.VERSION}", "bold") + t(f" · {self.agent.provider.info.id} · {self.root}", "meta"))
         if mem:
-            self.say(paint("memory: " + ", ".join(str(p) for p in mem), "dim", on))
+            self.say(t("memory: " + ", ".join(str(p) for p in mem), "dim"))
         box = self.agent.ctx.sandbox
-        self.say(paint(box.describe(), "dim" if box.active else "yellow", on))
+        self.say(t(box.describe(), "dim" if box.active else "warning"))
         if self.ws_line:
-            self.say(paint(self.ws_line, "yellow" if "off:" in self.ws_line else "dim", on))
+            self.say(t(self.ws_line, "warning" if "off:" in self.ws_line else "dim"))
         if self.session.history:
-            self.say(paint(f"resumed {self.session.id}: {len(self.session.history)} message(s)", "dim", on))
+            self.say(t(f"resumed {self.session.id}: {len(self.session.history)} message(s)", "dim"))
         keys = (" · / commands · @ files · ! shell · # memory · ? keys · Shift+Tab mode" if self.editor else "")
-        self.say(paint("/help for commands" + (" · /ws your workspace" if self.ws_line and "off:" not in self.ws_line else "")
-                       + keys + " · Ctrl+C stops an answer · Ctrl+D quits", "dim", on))
+        self.say(t("/help for commands" + (" · /ws your workspace" if self.ws_line and "off:" not in self.ws_line else "")
+                   + keys + " · Ctrl+C stops an answer · Ctrl+D quits", "dim"))
 
     def turn(self, text: str) -> None:
         """Send one message (with any pending !command output) and draw the answer as it streams."""
@@ -195,28 +204,28 @@ class App:
         args = {"command": command}
         ctx = self.agent.ctx
         decision, why = self.agent.permissions.check(tool, args, ctx, person=True)
-        on = use_color(self.out)
+        t = self.renderer.theme
         if decision == DENY:
-            self.say(paint(f"✗ not run: {why}", "red", on))
+            self.say(t(f"✗ not run: {why}", "tool_error"))
             return
         tag = ctx.sandbox.tag() if ctx.sandbox else ""
-        self.say(paint("$ " + mask(command), "bold", on) + (paint("   " + tag, "dim", on) if tag else ""))
+        self.say(t("$ " + mask(command), "user") + (t("   " + tag, "dim") if tag else ""))
         try:
             result = tool.run(args, ctx)
         except KeyboardInterrupt:
-            self.say(paint("(stopped)", "yellow", on))
+            self.say(t("(stopped)", "warning"))
             return
         text = mask(result.text)
         lines = text.splitlines()
         if len(lines) > BANG_SHOW:
-            self.say(paint(f"  … {len(lines) - BANG_SHOW} lines above", "dim", on))
+            self.say(t(f"  … {len(lines) - BANG_SHOW} lines above", "dim"))
         for line in lines[-BANG_SHOW:]:
             self.say("  " + line)
-        self.say("  ⎿ " + paint(result.summary, "green" if result.ok else "red", on))
+        self.say("  ⎿ " + t(result.summary, "tool_ok" if result.ok else "tool_error"))
         kept = text if len(text) <= BANG_KEEP else "…" + text[-BANG_KEEP:]
         self.pending.append(f"(I ran this shell command myself: $ {mask(command)}\n<<<command output>>>\n{kept}\n"
                             "<<<end of command output>>>)")
-        self.say(paint("· the output goes along with your next message", "dim", on))
+        self.say(t("· the output goes along with your next message", "dim"))
 
     def note(self, text: str) -> None:
         """# note: append it to the project's or the person's AUREL.md."""

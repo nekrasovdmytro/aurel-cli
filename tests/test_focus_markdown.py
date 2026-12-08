@@ -58,8 +58,11 @@ def test_markdown_numbers_align_right_and_wide_characters_count_double():
 
 
 def test_markdown_colour_styles_and_streaming_in_any_chunks_equals_whole():
+    from aurel.harness import theme
     coloured = md.render(ANSWER, color=True, cols=70)
-    assert "\033[1m" in coloured and "\033[36m" in coloured and "**" not in coloured
+    assert "\033[1m" in coloured and "\033[" in coloured and "**" not in coloured
+    coloured_16 = md.render(ANSWER, color=theme.Theme("16"), cols=70)
+    assert "\033[1m" in coloured_16 and "\033[36m" in coloured_16 and "**" not in coloured_16
     rnd = random.Random(7)
     for _ in range(20):
         out = []

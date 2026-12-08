@@ -76,6 +76,8 @@ def more_after(cmd: str, done: list, value: str) -> bool:
         return value == "net"
     if cmd == "workflows":
         return value in ("show", "run", "runs", "watch")
+    if cmd == "rag":
+        return value in ("search", "ask", "add", "doc", "use")
     if cmd == "governance":
         return (n == 0 and value in ("connections", "set", "--agent")) or (n >= 1 and done[0] == "set")
     return False
@@ -209,6 +211,24 @@ class Completer:
                 return [(v, "") for v in commands.CONFIG_VALUES.get(done[1], ())]
         if cmd == "mode" and n == 0:
             return [(m, permissions.MODE_NOTE[m]) for m in permissions.MODES]
+        if cmd == "focus" and n == 0:
+            from . import focus
+            return [(f, focus.NOTE[f]) for f in focus.FOCI]
+        if cmd == "color" and n == 0:
+            return [("on", "enable ANSI colors"), ("off", "plain text without ANSI colors")]
+        if cmd == "rag" and n == 0:
+            return [
+                ("bases", "list available RAG knowledge bases"),
+                ("status", "inspect indexed knowledge base collections"),
+                ("search", "search a RAG knowledge base"),
+                ("ask", "ask a question and get a cited answer"),
+                ("add", "add a file or text to a RAG knowledge base"),
+                ("doc", "fetch all chunks of a document by ref"),
+                ("use", "pin a default RAG collection for this harness"),
+                ("off", "disconnect the pinned RAG collection"),
+                ("guide", "show or save the RAG Markdown guide"),
+                ("mcp", "run the stdio MCP bridge for RAG"),
+            ]
         if cmd == "keys":
             if n == 0:
                 return [("set", "save a key (typed hidden)"), ("rm", "forget a saved key")]

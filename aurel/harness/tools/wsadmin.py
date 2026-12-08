@@ -123,7 +123,7 @@ def change_tool() -> Tool:
             return _err(e)
         return ToolResult(True, _text(r), f"{method} {path[:60]}")
 
-    def preview(args):
+    def preview(args, ctx=None):
         b = args.get("body")
         return f"{str(args.get('method') or 'POST').upper()} {args.get('path')}\n" + (json.dumps(b, ensure_ascii=False, indent=1)[:1500] if b else "")
     return Tool("workspace_change", "Change the current workspace (the person approves each call): " + CHANGES + ". Prefer "

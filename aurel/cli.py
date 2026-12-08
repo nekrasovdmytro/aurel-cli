@@ -20,6 +20,7 @@ One file, Python 3.8+, no packages. Keys never go into shell history or the brow
   aurel governance connections [--agent A] · aurel governance set AGENT CONNECTOR level=… · aurel iam
                                       (with the full aurel package) per-connection policies, change one, agent identities
   aurel workflows · aurel run ID ['{"input":…}'] [--test]
+  aurel rag [bases | "QUERY" | ask "Q" | add FILE | guide | mcp] [-c COLL] [-k N] [--json]
   aurel api GET|POST|PUT PATH ['JSON']  any Workspace API call (/v1/…)
   aurel mcp                           how to add this workspace as an MCP server to Claude Code / Claude Desktop
   aurel do "GOAL" [--yes]             a small local agent: uses your AI key (OPENROUTER_API_KEY / OPENAI_API_KEY / Ollama),
@@ -305,7 +306,10 @@ def c_setup(a: list) -> None:
     elif sub in ("plan", "apply"):
         if len(a) < 2:
             die(f"aurel setup {sub} FILE")
-        spec = json.loads(Path(a[1]).read_text())
+        try:
+            spec = json.loads(Path(a[1]).read_text())
+        except (OSError, ValueError) as e:
+            die(f"✗ can't read {a[1]}: {e}")
         spec.pop("options", None)
         p = call("POST", "/v1/setup/plan", {"setup": spec})
         for w in p["warnings"]:
@@ -354,8 +358,22 @@ def c_models(a: list) -> None:
 
 
 def c_task(a: list) -> None:
-    text = " ".join(x for x in a if not x.startswith("--") and x not in (opt(a, "--agent"), opt(a, "--wait")))
-    r = call("POST", "/v1/tasks", {"text": text, "agent": opt(a, "--agent") or None, "wait": int(opt(a, "--wait") or 60)}, timeout=200)
+    skip = set()
+    for flag in ("--agent", "--wait"):
+        if flag in a:
+            idx = a.index(flag)
+            skip.add(idx)
+            if idx + 1 < len(a):
+                skip.add(idx + 1)
+    text = " ".join(x for i, x in enumerate(a) if i not in skip and not x.startswith("--")).strip()
+    if not text:
+        die('aurel task "TEXT" [--agent A] [--wait 60]')
+    wait_raw = opt(a, "--wait") or "60"
+    try:
+        wait = int(wait_raw)
+    except ValueError:
+        die(f"✗ --wait must be a number: {wait_raw}")
+    r = call("POST", "/v1/tasks", {"text": text, "agent": opt(a, "--agent") or None, "wait": wait}, timeout=200)
     print(_pretty(str(r.get("result") or r.get("answer") or json.dumps(r, ensure_ascii=False, indent=1))))
 
 
@@ -379,11 +397,94 @@ def c_mcp(a: list) -> None:
     url, _, n = current()
     print(f"""Claude Code (one line, the key stays in your shell only while it runs):
   claude mcp add --transport http aurel-{n} {url}/v1/mcp --header "Authorization: Bearer $(aurel key)"
+  claude mcp add --transport http aurel-rag {url}/v1/rag/mcp --header "Authorization: Bearer $(aurel key)"
 
 Claude Desktop / any MCP client (Settings → Connectors / mcp.json):
   {{"mcpServers": {{"aurel-{n}": {{"type": "http", "url": "{url}/v1/mcp", "headers": {{"Authorization": "Bearer <your key>"}}}}}}}}
 
-Tools then include setup_get · setup_plan · setup_apply · setup_undo · list_agents · give_task · chat_with_agent · run_workflow.""")
+Tools then include setup_get · setup_plan · setup_apply · setup_undo · list_agents · give_task · chat_with_agent · run_workflow · rag_bases · rag_search.""")
+
+
+def c_rag(a: list) -> None:
+    coll = opt(a, "-c") or opt(a, "--collection") or "farm"
+    k_str = opt(a, "-k") or "5"
+    as_json = "--json" in a
+    clean = []
+    i = 0
+    while i < len(a):
+        if a[i] in ("-c", "--collection", "-k", "--title", "--ref", "--out") and i + 1 < len(a):
+            i += 2
+        elif a[i] == "--json":
+            i += 1
+        else:
+            clean.append(a[i])
+            i += 1
+    cmd = clean[0] if clean else "bases"
+    if cmd == "bases":
+        d = call("GET", "/v1/rag")
+        if as_json:
+            return show(d)
+        for c in d.get("collections") or []:
+            print(f"{c['name']:<18} {c.get('docs', 0):>4} docs  {c.get('chunks', 0):>5} chunks  {c.get('title') or ''}  {c.get('about') or ''}".rstrip())
+        return
+    if cmd == "guide":
+        url, _, _ = current()
+        req = urllib.request.Request(f"{url}/v1/rag.md")
+        with urllib.request.urlopen(req, context=_ssl_ctx(), timeout=20) as resp:
+            txt = resp.read().decode("utf-8", "replace")
+        out_f = opt(a, "--out")
+        if out_f:
+            Path(out_f).write_text(txt, encoding="utf-8")
+            print(f"Saved {out_f} ({len(txt)} chars)")
+        else:
+            print(txt, end="" if txt.endswith("\n") else "\n")
+        return
+    if cmd == "mcp":
+        for line in sys.stdin:
+            s = line.strip()
+            if not s:
+                continue
+            try:
+                msg = json.loads(s)
+            except Exception:
+                sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}) + "\n")
+                sys.stdout.flush()
+                continue
+            if isinstance(msg, dict) and msg.get("method") == "tools/call" and coll:
+                args = (msg.get("params") or {}).get("arguments")
+                if isinstance(args, dict) and not args.get("collection"):
+                    args["collection"] = coll
+            if isinstance(msg, dict) and str(msg.get("method") or "").startswith("notifications/"):
+                continue
+            r = call("POST", "/v1/rag/mcp", msg, timeout=60)
+            if r:
+                sys.stdout.write(json.dumps(r, ensure_ascii=False) + "\n")
+                sys.stdout.flush()
+        return
+    if cmd == "ask":
+        q = " ".join(clean[1:]).strip() or die('aurel rag ask "QUESTION" [-c COLL]')
+        d = call("POST", "/v1/rag/answer", {"query": q, "collection": coll}, timeout=90)
+        if as_json:
+            return show(d)
+        print("No passage matched strongly enough." if d.get("refused") else (d.get("answer") or d.get("error") or ""))
+        for u in d.get("used") or []:
+            print(f"  [{u.get('n')}] {u.get('title') or u.get('ref')} ({round((u.get('match') or 0) * 100)}%)")
+        return
+    if cmd == "add":
+        src = clean[1] if len(clean) > 1 else die("aurel rag add FILE|- [-c COLL] [--title T] [--ref R]")
+        text = sys.stdin.read() if src == "-" else Path(src).read_text(encoding="utf-8")
+        title = opt(a, "--title") or ("" if src == "-" else Path(src).stem)
+        ref = opt(a, "--ref") or ""
+        d = call("POST", "/v1/rag/docs", {"collection": coll, "title": title, "text": text, "ref": ref}, timeout=60)
+        return show(d) if as_json else print(f"Indexed into {coll}: {d.get('chunks', 0)} chunks (doc #{d.get('doc')})")
+    q = " ".join(clean[1:] if cmd == "search" else clean).strip() or die('aurel rag "QUERY" [-c COLL]')
+    d = call("POST", "/v1/rag/search", {"query": q, "collection": coll, "k": int(k_str)}, timeout=60)
+    if as_json:
+        return show(d)
+    print(f"{d.get('collection')} · {d.get('verdict')} · {len(d.get('results') or [])} results · {d.get('ms', 0)} ms")
+    for h in d.get("results") or []:
+        print(f"  #{h.get('rank')}  {round((h.get('match') or 0) * 100):>3}%  {h.get('title') or h.get('ref')}")
+        print("       " + " ".join(str(h.get("text") or "").split())[:180])
 
 
 def c_key(a: list) -> None:
@@ -408,7 +509,13 @@ def c_use(a: list) -> None:
 def c_api(a: list) -> None:
     if len(a) < 2:
         die("aurel api GET|POST|PUT /v1/... ['JSON']")
-    show(call(a[0].upper(), a[1], json.loads(a[2]) if len(a) > 2 else None))
+    body = None
+    if len(a) > 2:
+        try:
+            body = json.loads(a[2])
+        except ValueError as e:
+            die(f"✗ invalid JSON body: {e}")
+    show(call(a[0].upper(), a[1], body))
 
 
 def c_workflows(a: list) -> None:
@@ -417,7 +524,14 @@ def c_workflows(a: list) -> None:
 
 
 def c_run(a: list) -> None:
-    body = json.loads(a[1]) if len(a) > 1 and a[1].startswith("{") else {}
+    if not a:
+        die("aurel run ID ['{\"input\":…}'] [--test]")
+    body = {}
+    if len(a) > 1 and a[1].startswith("{"):
+        try:
+            body = json.loads(a[1])
+        except ValueError as e:
+            die(f"✗ invalid JSON body: {e}")
     body.setdefault("wait", True)
     if "--test" in a:
         body["test"] = True
@@ -558,7 +672,7 @@ def opt(a: list, name: str) -> str:
 
 
 CMDS = {"login": c_login, "logout": c_logout, "status": c_status, "setup": c_setup, "agents": c_agents, "models": c_models, "task": c_task, "chat": c_chat,
-        "mcp": c_mcp, "key": c_key, "workspaces": c_workspaces, "use": c_use, "api": c_api, "workflows": c_workflows, "run": c_run,
+        "mcp": c_mcp, "rag": c_rag, "key": c_key, "workspaces": c_workspaces, "use": c_use, "api": c_api, "workflows": c_workflows, "run": c_run,
         "approvals": c_approvals, "governance": c_governance, "do": c_do}
 
 

@@ -35,6 +35,7 @@ class Registry:
         self.loader = None          # name → Tool | None, for tools that exist but aren't loaded yet
         self.extra = ""             # text for the system prompt (the workspace's connection index)
         self.workspace = None       # tools.workspace.Workspace when one is connected
+        self.rag_collection = ""    # pinned RAG collection (--rag / rag use)
         for t in tools if tools is not None else [f() for f in BUILTIN]:
             self.add(t)
 

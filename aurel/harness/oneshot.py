@@ -17,7 +17,7 @@ from .loop import Agent
 from .permissions import Permissions
 from .secrets import mask_obj
 from .tools import workspace
-from . import markdown
+from . import markdown, theme
 from .ui import Renderer, ask_dialog
 
 
@@ -47,7 +47,7 @@ def run(provider, cfg: dict, text: str, as_json: bool = False, session=None, yes
         if line and not as_json:
             err.write(f"· {line}\n")
     from . import focus
-    focus.apply(registry, focus.pick(cfg, cfg.get("_focus_flag", "")))
+    focus.apply(registry, focus.pick(cfg, cfg.get("_focus_flag", "")), rag_collection=cfg.get("rag_collection", ""))
     root = paths.project_root()
     box = Sandbox.from_config(cfg, root)
     if not as_json and box.mode != "off" and not box.active:
@@ -68,7 +68,8 @@ def run(provider, cfg: dict, text: str, as_json: bool = False, session=None, yes
             def put(s):
                 out.write(s)
                 out.flush()
-            pretty = markdown.Stream(put, not os.environ.get("NO_COLOR"), markdown.term_width())
+            out_theme = theme.for_stream(out)
+            pretty = markdown.Stream(put, out_theme, markdown.term_width(), restyle=out_theme.on)
 
         def handle(e):
             if isinstance(e, events.TextDelta):

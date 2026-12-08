@@ -2,6 +2,41 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org); dates are UTC.
 
+## Unreleased
+
+### Added
+- **Workspace RAG CLI, stdio MCP bridge & harness RAG tools (`aurel/harness/wscmds.py`, `aurel/harness/tools/rag.py`)**:
+  `aurel rag [bases|search|ask|add|doc|use|guide|mcp]` for querying, answering from, indexing into, and bridging workspace RAG
+  knowledge bases over stdio MCP, plus `/rag [status]` REPL integration and `tests/test_rag_cli.py`.
+- **Central theme module (`aurel/harness/theme.py`)**: semantic color roles (`user`, `assistant`, `tool_call`, `tool_ok`,
+  `tool_error`, `warning`, `dim`/`meta`, `heading`/`h1`/`h2`/`h3`, `code`, `link`, `success`/`fail` badges, syntax, diff and
+  JSON roles) with 256-color default, 16-color fallback, and truecolor strictly when `COLORTERM=truecolor`.
+- **Stdlib syntax highlighting (`aurel/harness/highlight.py`)**: zero-dependency highlighting for `python`, `js`, `ts`, `json`,
+  `bash`, `sql`, `yaml`, and `diff` fenced code blocks (keywords, strings, numbers, comments, keys, diff hunks), plus
+  pretty-printed colorized JSON tool results and unified diffs.
+- **OSC-8 hyperlinks & color controls**: clickable OSC-8 hyperlinks (plus dim URL) on supporting terminals, `--no-color` CLI flag,
+  `/color on|off` REPL command (with tab completion), and full respect for `NO_COLOR`, `FORCE_COLOR`, `TERM=dumb`, and non-TTY
+  stdout.
+- **Flicker-free streaming code restyle**: `markdown.Stream(restyle=True)` streams code block lines raw on live terminals and
+  redraws them syntax-highlighted on closing fence when the block fits in the viewport.
+- **Expanded test suite & verified Test Matrix**: `tests/test_renderer.py` (21 cases) and `tests/test_coverage_matrix.py`
+  (12 cases) covering renderer/theme/streaming edge cases and all CLI commands, slash commands, flags, modes, permission paths,
+  tools, error paths, and model providers; `docs/TEST-MATRIX.md` updated to 16 rows with 93 verified `file::test` references.
+
+### Fixed
+- `workspace_change` preview callback (`aurel/harness/tools/wsadmin.py`) now accepts `(args, ctx=None)` so the ask dialog
+  actually renders the method, path and JSON body instead of silently swallowing `TypeError`.
+- ANSI-safe and wide-character-safe wrapping (`aurel/harness/markdown.py`): long CJK runs wrap by display width rather than
+  character count, active SGR styles and OSC-8 hyperlinks close and reopen across wrapped lines, and block quotes retain quote
+  styling after inner inline resets.
+- `oneshot.py`, `markdown.for_terminal`, and `repl.py` now honor `TERM=dumb`, `FORCE_COLOR`, `--no-color`, and `/color on|off`
+  consistently.
+- `/config set` now rejects `max_steps < 1` and negative `context` values; `/focus`, `/color`, and `/rag` now offer tab
+  completions in `complete.py`.
+- Single-file `aurel/cli.py`: `task` no longer drops prompt words matching `--agent`/`--wait` values and validates empty text
+  or non-numeric `--wait`; `run`, `api`, and `setup plan|apply` report clean errors on missing arguments, missing files, or
+  invalid JSON instead of tracebacks.
+
 ## 0.5.0 — 2026-12-03
 
 Two modes, and answers that read like a page instead of raw Markdown.
