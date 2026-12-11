@@ -21,10 +21,12 @@ MAX_TEXT = 24_000
 PATHS = ("GET /v1 (key, agents, endpoints) · /v1/agents · /v1/agents/{name} · /v1/tasks?agent=&status=&limit= · /v1/tasks/{id} · "
          "/v1/workflows · /v1/workflows/{id} · /v1/workflows/{id}/runs · /v1/workflows/runs/{id}?steps=true · /v1/automations · "
          "/v1/approvals · /v1/missions · /v1/governance · /v1/governance/connections?agent= · /v1/iam · /v1/llm/models · "
-         "/v1/db/tables · /v1/business · /v1/inbox · /v1/webhooks · /v1/setup (the whole setup as JSON) · /v1/setup/backups")
+         "/v1/db/tables · /v1/business · /v1/inbox · /v1/webhooks · /v1/setup (the whole setup as JSON) · /v1/setup/backups · /v1/agents/{name}/setup (one agent's full setup) · /v1/team (boss on/off, groups, who may call whom)")
 CHANGES = ("POST /v1/tasks {agent, text} · POST /v1/chat {agent, text} · POST /v1/missions {agent, goal} · POST /v1/workflows/{id}/run "
            "{input, test} · POST /v1/setup/plan {setup} then POST /v1/setup/apply {setup} (agents, models, access, routines) · "
-           "POST /v1/governance/connections {agent, connector, level, …} · PUT /v1/business {…}")
+           "POST /v1/governance/connections {agent, connector, level, …} · PUT /v1/business {…} · "
+           "POST /v1/agents {name, title, instructions, connectors, icon, modes, calls, groups, rag} (new strict agent) · "
+           "PATCH /v1/agents/{name} {any of those; calls {mode: all|groups|list|none|isolated, names, closed}} · POST /v1/team/boss {boss, default_agent}")
 
 
 def _text(x) -> str:

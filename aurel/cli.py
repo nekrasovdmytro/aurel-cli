@@ -335,7 +335,49 @@ def c_setup(a: list) -> None:
         die("aurel setup export|plan|apply|backups|undo")
 
 
+def _val(v: str):
+    """key=value on the command line: JSON when it parses (true, ["a","b"], {"mode":"none"}), else the text; a,b,c → a list."""
+    try:
+        return json.loads(v)
+    except ValueError:
+        return [x.strip() for x in v.split(",") if x.strip()] if "," in v else v
+
+
 def c_agents(a: list) -> None:
+    """aurel agents                                   list
+       aurel agents show NAME                         one agent's full setup (JSON)
+       aurel agents new NAME title="…" instructions="…" [connectors=notes,email] [icon=receipt]
+       aurel agents set NAME key=value …              title, instructions, connectors, tools, label, icon, modes, usual_task, groups, rag, calls
+       aurel agents calls NAME all|groups|none|isolated|NAME1,NAME2 [--closed | --open]
+       aurel agents boss on|off [DEFAULT_AGENT]       the team lead on or off (off: chats that name no agent go to DEFAULT_AGENT)"""
+    sub = a[0] if a else ""
+    if sub == "show" and len(a) > 1:
+        return show(call("GET", f"/v1/agents/{a[1]}/setup"))
+    if sub in ("new", "set") and len(a) > 1:
+        body = {}
+        for kv in a[2:]:
+            if "=" not in kv:
+                die(f"«{kv}»: use key=value")
+            k, v = kv.split("=", 1)
+            body[k] = _val(v) if k in ("connectors", "tools", "modes", "groups", "rag", "calls", "strict", "owner_only") else v
+        r = call("POST", "/v1/agents", {"name": a[1], **body}) if sub == "new" else call("PATCH", f"/v1/agents/{a[1]}", body)
+        print(f"{r['name']} ({r.get('code') or ''}): {', '.join(r.get('changed') or []) or 'nothing changed'}")
+        return
+    if sub == "calls" and len(a) > 2:
+        m = a[2]
+        body = {"mode": m} if m in ("all", "groups", "none", "isolated") else {"mode": "list", "names": [x for x in m.split(",") if x]}
+        if "--closed" in a or "--open" in a:
+            body["closed"] = "--closed" in a
+        r = call("PATCH", f"/v1/agents/{a[1]}", {"calls": body})
+        c = r["calls"]
+        print(f"{r['name']}: calls {', '.join(c['may_call']) or 'nobody'} · called by {', '.join(c['called_by']) or 'nobody'}{' · isolated' if c['isolated'] else ''}")
+        return
+    if sub == "boss" and len(a) > 1:
+        r = call("POST", "/v1/team/boss", {"boss": a[1] == "on", **({"default_agent": a[2]} if len(a) > 2 else {})})
+        print(f"boss {'on' if r['boss'] else 'off'} · answers: {r['answers']}")
+        return
+    if sub:
+        die(c_agents.__doc__)
     try:
         items = (call("GET", "/v1/agents") or {}).get("agents") or []
     except ApiError as e:
